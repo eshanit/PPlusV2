@@ -1,0 +1,997 @@
+1
+00:00:00,000 --> 00:00:03,300
+Welcome to the PEN-Plus
+NCD monitoring app.
+
+2
+00:00:05,833 --> 00:00:09,833
+Mentors use it on a tablet
+to record mentorship visits,
+
+3
+00:00:09,833 --> 00:00:15,533
+score competencies against the PEN-Plus
+tools, and follow up the gaps they find.
+
+4
+00:00:25,000 --> 00:00:30,600
+This walkthrough tries to cover the whole
+app - from monitoring to syncing the
+
+5
+00:00:30,600 --> 00:00:32,700
+data to the servers.
+
+6
+00:00:40,000 --> 00:00:42,900
+First, the mentor picks their name.
+
+7
+00:00:45,333 --> 00:00:49,733
+Only people with the evaluator role,
+assigned in the reporting dashboard,
+
+8
+00:00:49,733 --> 00:00:51,233
+appear here.
+
+9
+00:00:56,889 --> 00:01:01,789
+Everything recorded on this tablet
+is credited to the mentor chosen.
+
+10
+00:01:06,667 --> 00:01:09,867
+Your name stays selected
+until you change it,
+
+11
+00:01:09,867 --> 00:01:13,167
+from your initials in the top corner.
+
+12
+00:01:20,000 --> 00:01:22,500
+This is the home screen.
+
+13
+00:01:23,629 --> 00:01:26,129
+There are three main buttons.
+
+14
+00:01:27,258 --> 00:01:29,758
+New Session starts a visit.
+
+15
+00:01:30,887 --> 00:01:33,787
+My Mentees opens the mentee list.
+
+16
+00:01:35,242 --> 00:01:39,342
+Gaps, in orange, opens every
+gap that needs follow-up.
+
+17
+00:01:41,774 --> 00:01:48,674
+Its number is how many are still open,
+and it turns red if any are overdue.
+
+18
+00:01:53,387 --> 00:01:58,187
+Continue where you left off lists journeys
+you've visited that aren't finished,
+
+19
+00:01:58,187 --> 00:02:01,887
+with a button to start the next session.
+
+20
+00:02:07,903 --> 00:02:11,903
+Competencies not yet evaluated lists
+journeys where required competencies have
+
+21
+00:02:11,903 --> 00:02:13,603
+never been scored.
+
+22
+00:02:17,339 --> 00:02:21,739
+A mentee can't become competent until
+every required competency has been
+
+23
+00:02:21,739 --> 00:02:25,039
+evaluated, so this stops
+them being missed.
+
+24
+00:02:30,403 --> 00:02:34,003
+Switch to All evaluators to see
+journeys colleagues started,
+
+25
+00:02:34,003 --> 00:02:37,303
+which matters when staff
+move between facilities.
+
+26
+00:02:42,016 --> 00:02:46,916
+At the bottom are your recent
+sessions and the sync status.
+
+27
+00:02:50,000 --> 00:02:52,800
+Everything is saved on the tablet first,
+
+28
+00:02:52,800 --> 00:02:56,500
+so a poor connection never stops a visit.
+
+29
+00:03:00,909 --> 00:03:02,909
+When a connection is available,
+
+30
+00:03:02,909 --> 00:03:07,409
+the app sends your work automatically
+and receives colleagues' updates.
+
+31
+00:03:11,818 --> 00:03:16,718
+This line tells you whether
+anything is still waiting to send.
+
+32
+00:03:19,818 --> 00:03:25,918
+On every screen, Back at the top
+left returns you to where you were.
+
+33
+00:03:30,000 --> 00:03:33,600
+The mentee list shows every
+mentee, with their profession,
+
+34
+00:03:33,600 --> 00:03:35,300
+facility and district.
+
+35
+00:03:52,222 --> 00:03:55,522
+You can search by name or facility.
+
+36
+00:04:05,185 --> 00:04:08,885
+Let's open Tendai Moyo,
+a nurse at Chikombedzi.
+
+37
+00:04:20,000 --> 00:04:23,600
+A journey is one mentee's
+progress on one tool,
+
+38
+00:04:23,600 --> 00:04:26,900
+from the first visit
+until they're competent.
+
+39
+00:04:37,021 --> 00:04:40,221
+Each visit is a session in that journey,
+
+40
+00:04:40,221 --> 00:04:44,321
+and there's no limit on
+the number of sessions.
+
+41
+00:04:55,106 --> 00:04:57,206
+Tendai has two journeys.
+
+42
+00:04:59,362 --> 00:05:03,062
+Diabetes has four sessions;
+Hypertension has just started.
+
+43
+00:05:07,872 --> 00:05:12,672
+Each card shows when the last
+visit was and who made it,
+
+44
+00:05:12,672 --> 00:05:17,172
+the current phase or competency
+status, and any open gaps.
+
+45
+00:05:31,277 --> 00:05:36,577
+If required competencies haven't been
+evaluated yet, the card says how many.
+
+46
+00:05:44,043 --> 00:05:50,543
+From here you can open a journey,
+or start a new session on a tool.
+
+47
+00:06:00,000 --> 00:06:06,500
+Here is the rule the app uses, the same
+one used in the reporting dashboard.
+
+48
+00:06:11,842 --> 00:06:17,542
+A competency is achieved once its
+most recent score is four or five.
+
+49
+00:06:22,105 --> 00:06:26,505
+Mentors don't need to re-rate an
+achieved competency at every visit;
+
+50
+00:06:26,505 --> 00:06:29,005
+the earlier score still counts.
+
+51
+00:06:34,737 --> 00:06:40,037
+If a later visit scores it
+lower, it is no longer achieved.
+
+52
+00:06:44,211 --> 00:06:47,111
+N/A never replaces an earlier score.
+
+53
+00:06:48,947 --> 00:06:53,347
+The grid shows the journey
+the way the paper tool does:
+
+54
+00:06:53,347 --> 00:06:56,547
+competencies down the side,
+visits across the top,
+
+55
+00:06:56,547 --> 00:06:59,447
+then the latest score and status.
+
+56
+00:07:08,684 --> 00:07:12,784
+Tendai has achieved thirty-five of the
+thirty-seven required competencies.
+
+57
+00:07:15,789 --> 00:07:20,189
+Two remain: D23, the yearly eye
+assessment and referral, and D24,
+
+58
+00:07:20,189 --> 00:07:21,889
+yearly kidney screening.
+
+59
+00:07:26,842 --> 00:07:28,942
+Both last scored three.
+
+60
+00:07:30,000 --> 00:07:32,100
+There are two levels.
+
+61
+00:07:34,242 --> 00:07:39,142
+Basic Competent means every required
+competency in the tool is achieved.
+
+62
+00:07:45,909 --> 00:07:48,309
+Fully Competent means the
+advanced competencies,
+
+63
+00:07:48,309 --> 00:07:53,209
+shown in grey as on the paper
+tool, are achieved too.
+
+64
+00:08:03,939 --> 00:08:09,139
+As the paper tool says, advanced competencies
+aren't required to be considered a
+
+65
+00:08:09,139 --> 00:08:10,639
+competent provider.
+
+66
+00:08:19,848 --> 00:08:23,848
+Farai has achieved every competency
+in the heart diseases tool,
+
+67
+00:08:23,848 --> 00:08:27,948
+advanced ones included, so the
+journey is Fully Competent.
+
+68
+00:08:40,000 --> 00:08:45,600
+Once a mentee is competent, the journey
+closes and no further sessions can be
+
+69
+00:08:45,600 --> 00:08:47,300
+added by mistake.
+
+70
+00:08:59,429 --> 00:09:02,329
+Rudo's hypertension journey
+is Fully Competent.
+
+71
+00:09:06,286 --> 00:09:10,786
+The kidney disease journey shows
+'Fully Competent, one not assessable'.
+
+72
+00:09:17,714 --> 00:09:21,414
+We'll see what that means in a moment.
+
+73
+00:09:26,857 --> 00:09:30,857
+If a competency was scored
+four or five in error,
+
+74
+00:09:30,857 --> 00:09:35,757
+a mentor can reopen the journey
+from here, giving a reason.
+
+75
+00:09:50,857 --> 00:09:54,557
+Competency reached before the
+reopening no longer counts.
+
+76
+00:10:00,000 --> 00:10:02,900
+Now a full visit with Tendai.
+
+77
+00:10:06,792 --> 00:10:11,292
+The header shows the tool,
+the mentee and the facility.
+
+78
+00:10:18,113 --> 00:10:21,313
+Open gaps from earlier
+visits are listed first,
+
+79
+00:10:21,313 --> 00:10:25,813
+as a reminder of what
+we agreed to work on.
+
+80
+00:10:38,491 --> 00:10:40,991
+Here it's about kidney screening.
+
+81
+00:10:44,151 --> 00:10:48,551
+I set the evaluation date and the
+mentorship phase: initial intensive,
+
+82
+00:10:48,551 --> 00:10:50,251
+ongoing or supervision.
+
+83
+00:11:00,000 --> 00:11:03,600
+Next, the mentor chooses which
+competencies they actually observed,
+
+84
+00:11:03,600 --> 00:11:07,300
+based on the patients
+seen with the mentee.
+
+85
+00:11:17,191 --> 00:11:21,291
+Nobody has to score every
+competency at every visit.
+
+86
+00:11:26,292 --> 00:11:30,792
+They're grouped in the same
+sections as the paper tool.
+
+87
+00:11:36,404 --> 00:11:41,304
+Green labels show competencies already
+achieved, with the score and date.
+
+88
+00:11:47,528 --> 00:11:52,828
+Other labels show competencies never
+evaluated, or not rated for a while.
+
+89
+00:11:59,663 --> 00:12:02,163
+They help plan the visit.
+
+90
+00:12:04,719 --> 00:12:09,219
+I'll select D23 and D24,
+the two Tendai still needs.
+
+91
+00:12:14,831 --> 00:12:17,631
+The general counselling
+competencies, DC1 to DC9,
+
+92
+00:12:17,631 --> 00:12:21,331
+are included in every tool
+except the Echocardiogram.
+
+93
+00:12:30,000 --> 00:12:33,300
+The scoring key follows the paper tool.
+
+94
+00:12:38,630 --> 00:12:42,230
+Each score has two meanings:
+what the mentee demonstrates,
+
+95
+00:12:42,230 --> 00:12:45,930
+and how involved the mentor needed to be.
+
+96
+00:12:59,589 --> 00:13:02,789
+A one: the mentee does not
+demonstrate competency,
+
+97
+00:13:02,789 --> 00:13:06,089
+and the mentor 'had to do' it.
+
+98
+00:13:18,082 --> 00:13:22,182
+A three: satisfactory competency;
+the mentor 'needed to prompt'.
+
+99
+00:13:29,178 --> 00:13:34,478
+A five: exceptional competency; the
+mentor 'did not need to be there'.
+
+100
+00:13:43,973 --> 00:13:46,473
+Only one score is recorded.
+
+101
+00:13:50,137 --> 00:13:53,837
+The mentor wording explains
+what that score means.
+
+102
+00:14:00,000 --> 00:14:04,100
+Tendai ordered both urine protein
+and kidney function today.
+
+103
+00:14:09,153 --> 00:14:11,653
+I score D24 a four.
+
+104
+00:14:14,237 --> 00:14:16,637
+The meaning appears under the competency:
+
+105
+00:14:16,637 --> 00:14:20,237
+the mentee demonstrates advanced
+competency, and for the mentor,
+
+106
+00:14:20,237 --> 00:14:23,937
+'I needed to be there just in case'.
+
+107
+00:14:37,627 --> 00:14:43,727
+The previous score is shown underneath,
+so I can see the improvement from three.
+
+108
+00:14:51,864 --> 00:14:55,564
+Scores one to five can have a note.
+
+109
+00:15:00,000 --> 00:15:03,600
+If a competency couldn't
+be observed at this visit,
+
+110
+00:15:03,600 --> 00:15:08,000
+perhaps because no suitable patient
+came in, the mentor taps N/A,
+
+111
+00:15:08,000 --> 00:15:10,900
+which means 'Not observed this visit'.
+
+112
+00:15:27,368 --> 00:15:32,668
+It needs no note, and it doesn't
+change the competency's earlier score.
+
+113
+00:15:40,000 --> 00:15:46,000
+D23 asks the mentee to assess the eyes
+and refer for an eye examination every
+
+114
+00:15:46,000 --> 00:15:47,500
+year.
+
+115
+00:15:51,355 --> 00:15:56,955
+There's no eye clinic in Tendai's district,
+so this can never be achieved here,
+
+116
+00:15:56,955 --> 00:15:59,855
+and that isn't the mentee's fault.
+
+117
+00:16:05,548 --> 00:16:10,848
+Under the scores, I tap 'Can't be
+assessed here' and choose why.
+
+118
+00:16:14,065 --> 00:16:17,265
+The reasons cover a
+medicine, a laboratory test,
+
+119
+00:16:17,265 --> 00:16:20,465
+equipment or a referral
+service that isn't available;
+
+120
+00:16:20,465 --> 00:16:24,865
+a service not offered here; a
+patient group never seen here;
+
+121
+00:16:24,865 --> 00:16:29,765
+something not relevant locally; or
+outside the mentee's scope of practice.
+
+122
+00:16:41,032 --> 00:16:44,732
+For anything else, choose
+Other and say why.
+
+123
+00:16:46,710 --> 00:16:51,210
+I choose 'Referral service not
+available' and add a note.
+
+124
+00:16:53,806 --> 00:16:57,106
+D23 no longer counts towards
+Tendai's competency.
+
+125
+00:16:58,774 --> 00:17:02,374
+This is different from
+N/A: N/A covers one visit,
+
+126
+00:17:02,374 --> 00:17:06,474
+while this mark carries
+forward to every later visit.
+
+127
+00:17:11,548 --> 00:17:17,948
+If D23 is scored later, perhaps after a
+move to a facility with an eye clinic,
+
+128
+00:17:17,948 --> 00:17:22,448
+that score replaces the mark and
+the competency counts again.
+
+129
+00:17:30,000 --> 00:17:32,500
+Rounds happen within a day.
+
+130
+00:17:32,500 --> 00:17:36,100
+A mentor can do several rounds in one day,
+
+131
+00:17:36,100 --> 00:17:42,500
+with the same mentee on the same tool:
+on a ward round and then in clinic,
+
+132
+00:17:42,500 --> 00:17:44,000
+for example.
+
+133
+00:17:46,000 --> 00:17:49,700
+Each round has its own
+competencies and scores.
+
+134
+00:17:50,000 --> 00:17:54,000
+Where a competency is scored
+in more than one round,
+
+135
+00:17:54,000 --> 00:17:56,500
+the later round's score counts.
+
+136
+00:17:57,500 --> 00:18:00,000
+Today, one round is enough.
+
+137
+00:18:00,000 --> 00:18:05,300
+Each gap is logged for the
+round in which it was seen.
+
+138
+00:18:18,621 --> 00:18:24,621
+A gap records what the mentee needs to
+work on; its domain, such as knowledge,
+
+139
+00:18:24,621 --> 00:18:27,421
+critical reasoning, clinical
+skills, communication or attitude;
+
+140
+00:18:27,421 --> 00:18:31,021
+whether it was addressed
+during the round; a timeline;
+
+141
+00:18:31,021 --> 00:18:33,121
+and the supervision recommended.
+
+142
+00:19:12,931 --> 00:19:17,831
+Gaps belong to the journey, so
+whoever visits next sees them.
+
+143
+00:19:30,000 --> 00:19:34,400
+Before saving, the review shows
+everything: each score with its meaning,
+
+144
+00:19:34,400 --> 00:19:38,900
+the change from the previous
+visit, and the gaps logged.
+
+145
+00:19:47,711 --> 00:19:52,211
+At the top is what this
+visit means for competency.
+
+146
+00:19:56,145 --> 00:19:59,345
+With D24 now achieved
+and D23 not assessable,
+
+147
+00:19:59,345 --> 00:20:02,245
+every competency that counts is achieved.
+
+148
+00:20:07,952 --> 00:20:13,252
+Saving will mark the journey Fully
+Competent, with one item not assessable.
+
+149
+00:20:18,072 --> 00:20:20,072
+Diabetes has no advanced competencies,
+
+150
+00:20:20,072 --> 00:20:23,772
+so Basic and Fully Competent
+are reached together.
+
+151
+00:20:29,036 --> 00:20:33,936
+If anything is wrong, Back
+to edit returns to the form.
+
+152
+00:20:38,313 --> 00:20:39,813
+I'll save.
+
+153
+00:20:40,000 --> 00:20:42,500
+The journey is now complete.
+
+154
+00:20:45,128 --> 00:20:49,528
+The banner says so, and that
+one item was not assessable,
+
+155
+00:20:49,528 --> 00:20:53,228
+so nobody mistakes it
+for a full assessment.
+
+156
+00:21:04,615 --> 00:21:09,415
+The 'Not assessable here' card lists
+D23 with its reason, the note,
+
+157
+00:21:09,415 --> 00:21:12,315
+the date and who marked it.
+
+158
+00:21:23,077 --> 00:21:27,477
+If it was marked by mistake,
+Clear makes it count again;
+
+159
+00:21:27,477 --> 00:21:31,977
+the mentee then needs
+a four or five on it.
+
+160
+00:21:44,615 --> 00:21:51,115
+In the grid, the mark has its own symbol,
+and its status reads 'Not assessable'.
+
+161
+00:22:00,000 --> 00:22:04,000
+Rudo's kidney disease journey reached
+Fully Competent the same way:
+
+162
+00:22:04,000 --> 00:22:08,900
+the referral pathway that H15 needs
+isn't available in the district.
+
+163
+00:22:19,091 --> 00:22:23,491
+For Nyasha, oral morphine isn't stocked
+and haemoglobin electrophoresis is only
+
+164
+00:22:23,491 --> 00:22:25,991
+done at the provincial hospital.
+
+165
+00:22:33,636 --> 00:22:36,936
+Those three competencies
+don't hold Nyasha back.
+
+166
+00:22:40,000 --> 00:22:44,000
+The dashboard groups marks like
+these by facility and reason,
+
+167
+00:22:44,000 --> 00:22:49,300
+so the programme can see where medicines,
+tests and services are missing.
+
+168
+00:23:00,000 --> 00:23:04,500
+Nyasha was mentored by Blessing
+Nyathi, who has since moved.
+
+169
+00:23:11,290 --> 00:23:16,190
+With All evaluators, I can see
+the whole history and continue.
+
+170
+00:23:23,710 --> 00:23:29,310
+The coverage card shows who made the
+last visit and when, and what's left:
+
+171
+00:23:29,310 --> 00:23:31,310
+twelve required competencies
+never evaluated,
+
+172
+00:23:31,310 --> 00:23:36,210
+and one low score not looked
+at since the first visit.
+
+173
+00:23:57,581 --> 00:24:02,481
+Competencies that can't be assessed
+are left out of these lists.
+
+174
+00:24:10,000 --> 00:24:14,900
+When planning a visit, the same information
+appears beside each competency.
+
+175
+00:24:26,296 --> 00:24:29,596
+'Not yet evaluated' marks
+those never scored.
+
+176
+00:24:36,667 --> 00:24:42,767
+'Not rated for three sessions' marks a
+low score that nobody has followed up.
+
+177
+00:24:57,407 --> 00:25:01,107
+The mentor can include
+them in today's visit.
+
+178
+00:25:09,259 --> 00:25:12,159
+I'll leave this session without saving.
+
+179
+00:25:18,148 --> 00:25:21,848
+The app always asks before
+discarding anything entered.
+
+180
+00:25:30,000 --> 00:25:33,200
+The Echocardiogram tool
+records two counts each visit:
+
+181
+00:25:33,200 --> 00:25:38,100
+echos performed under supervision, and
+those with a correct final diagnosis.
+
+182
+00:25:46,132 --> 00:25:51,432
+Kudzai's accuracy has risen from
+one in three to seven in eight.
+
+183
+00:25:56,321 --> 00:26:01,221
+The app checks that correct diagnoses
+can't exceed the number performed.
+
+184
+00:26:05,660 --> 00:26:09,660
+As requested, the Echocardiogram tool
+doesn't include the general counselling
+
+185
+00:26:09,660 --> 00:26:11,160
+competencies.
+
+186
+00:26:15,000 --> 00:26:18,200
+Chipo's grid shows how
+field visits really go:
+
+187
+00:26:18,200 --> 00:26:21,000
+each visit and round covered
+different competencies,
+
+188
+00:26:21,000 --> 00:26:25,900
+and the grid brings them together,
+with each competency's latest score.
+
+189
+00:26:45,000 --> 00:26:47,800
+The Gaps page brings every gap together,
+
+190
+00:26:47,800 --> 00:26:52,700
+so mentors can follow up
+in the days after a visit.
+
+191
+00:27:00,000 --> 00:27:05,700
+Show your own mentees or everyone's,
+search by mentee, or filter by tool.
+
+192
+00:27:10,833 --> 00:27:15,733
+The tabs show gaps by status: Open,
+Being addressed, and Resolved.
+
+193
+00:27:20,000 --> 00:27:25,300
+Gaps past their target date are
+flagged as overdue and listed first.
+
+194
+00:27:30,000 --> 00:27:33,600
+Gaps can be logged here
+without starting a session,
+
+195
+00:27:33,600 --> 00:27:37,300
+for example a few days after a visit.
+
+196
+00:27:48,889 --> 00:27:54,589
+Choose the mentee and tool, then
+set the day the gap was identified.
+
+197
+00:28:03,333 --> 00:28:07,433
+The rest is the same as in a session.
+
+198
+00:28:13,333 --> 00:28:16,233
+The new gap appears under Open.
+
+199
+00:28:20,000 --> 00:28:25,200
+To show that work has started, I update
+its status to 'Being addressed',
+
+200
+00:28:25,200 --> 00:28:30,900
+with a date to address it
+by and a note on the plan.
+
+201
+00:28:46,667 --> 00:28:52,367
+If that date passes before it's
+resolved, the gap is flagged as overdue.
+
+202
+00:29:00,000 --> 00:29:03,700
+Simbarashe's gap is overdue:
+its date has passed.
+
+203
+00:29:07,843 --> 00:29:11,843
+In fact it was dealt
+with at the last visit,
+
+204
+00:29:11,843 --> 00:29:19,543
+so I mark it resolved and set the resolved
+date to that day, with a note on how.
+
+205
+00:29:35,294 --> 00:29:41,794
+Every change is kept in the gap's history,
+with the date and the mentor's name.
+
+206
+00:29:50,000 --> 00:29:54,900
+If a gap comes back, tap
+Reopen and give a reason.
+
+207
+00:29:57,237 --> 00:30:02,137
+It returns to Open, and its history
+keeps the earlier resolution.
+
+208
+00:30:04,474 --> 00:30:07,674
+The same buttons appear
+on each journey page,
+
+209
+00:30:07,674 --> 00:30:11,374
+so gaps can be updated from either place.
+
+210
+00:30:15,000 --> 00:30:18,200
+Everything you've seen syncs
+to the reporting dashboard,
+
+211
+00:30:18,200 --> 00:30:21,500
+which we'll cover in a separate video.
+
+212
+00:30:30,789 --> 00:30:32,889
+Thank you for watching

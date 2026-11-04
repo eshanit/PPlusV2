@@ -7,18 +7,32 @@
 // (push it to CouchDB first with `php artisan couchdb:push-users` in reporting/).
 // Three colleague evaluators are created as demo users with the evaluator role.
 // Run from monitoring/:
-//   COUCHDB_URL=... COUCHDB_USER=... COUCHDB_PASSWORD=... pnpm dlx tsx scripts/seed-showcase-couchdb.ts
+//   pnpm dlx tsx scripts/seed-showcase-couchdb.ts
+// The CouchDB address and login come from NUXT_PUBLIC_COUCHDB_URL in .env, or
+// from COUCHDB_URL, COUCHDB_USER and COUCHDB_PASSWORD when those are set.
 // Remote CouchDB targets require ALLOW_REMOTE_DEMO_SEED=1.
 // SHOWCASE_ONLY=rudo:ckd,nyasha:sickle_cell rewrites just those journeys'
 // sessions and gaps, leaving everything else as it is.
+// SHOWCASE_RESET=1 also deletes sessions and gaps added to the seeded
+// journeys since (a demo or a recording), so they are back as seeded.
 import { createHash } from 'node:crypto'
+import { existsSync, readFileSync } from 'node:fs'
 import { counsellingTool, getToolBySlug } from '../app/data/evaluationItemData'
 import type { ITool } from '../app/interfaces/ITool'
 import type { INotAssessable } from '../app/interfaces/IItemScore'
 
-const COUCHDB_URL = process.env.COUCHDB_URL ?? 'http://localhost:5984'
-const COUCHDB_USER = process.env.COUCHDB_USER ?? ''
-const COUCHDB_PASSWORD = process.env.COUCHDB_PASSWORD ?? ''
+// The app's own CouchDB URL from .env, e.g. http://admin:secret@localhost:5984.
+function envCouchUrl(): URL | null {
+  if (!existsSync('.env')) return null
+  const line = readFileSync('.env', 'utf8').split(/\r?\n/).find(l => /^\s*NUXT_PUBLIC_COUCHDB_URL=/.test(l))
+  const value = line?.split('=').slice(1).join('=').trim().replace(/^['"]|['"]$/g, '')
+  return value ? new URL(value) : null
+}
+
+const ENV_COUCH = envCouchUrl()
+const COUCHDB_URL = process.env.COUCHDB_URL ?? (ENV_COUCH ? ENV_COUCH.origin : 'http://localhost:5984')
+const COUCHDB_USER = process.env.COUCHDB_USER ?? decodeURIComponent(ENV_COUCH?.username ?? '')
+const COUCHDB_PASSWORD = process.env.COUCHDB_PASSWORD ?? decodeURIComponent(ENV_COUCH?.password ?? '')
 const DB_SESSIONS = process.env.COUCHDB_DB_SESSIONS ?? 'penplus_sessions'
 const DB_GAPS = process.env.COUCHDB_DB_GAPS ?? 'penplus_gaps'
 const DB_USERS = process.env.COUCHDB_DB_USERS ?? 'penplus_users'
@@ -75,6 +89,8 @@ interface GapSpec {
   timeline?: string
   supervisionLevel?: 'intensive_mentorship' | 'ongoing_mentorship' | 'independent_practice'
   resolved?: { on: string, note: string }
+  /** Being addressed since `on`, to be addressed by `by`. */
+  addressing?: { on: string, by: string, note: string }
 }
 
 interface SessionSpec {
@@ -113,14 +129,19 @@ const range = (from: number, to: number, prefix: string) => (code: string) => {
 
 // One journey per feature the demo walks through.
 const SCENARIOS: JourneySpec[] = [
-  // 1. Tendai: one item away from Basic Competent (diabetes), plus a second tool just begun.
+  // 1. Tendai: two items from competency in diabetes. D24 (kidney screening) can be
+  //    scored; D23 (eye referral) can't, as the district has no eye clinic, so the
+  //    live demo marks it not assessable. Plus a second tool just begun.
   { mentee: 'tendai', tool: 'diabetes', sessions: [
     { date: '2026-07-09', by: 'me', phase: 'initial_intensive', level: [1, 3] },
     { date: '2026-08-06', by: 'me', phase: 'initial_intensive', level: [2, 4] },
-    { date: '2026-09-10', by: 'me', phase: 'ongoing', level: [3, 5], set: { D23: 2 } },
-    { date: '2026-10-15', by: 'me', phase: 'ongoing', level: [4, 5], competent: true, set: { D23: 3 },
-      notes: { D23: 'Adjusts insulin correctly but still unsure of sick-day rules' },
-      gaps: [{ description: 'Sick-day rules for insulin: when to reduce, hold or continue doses', domains: ['knowledge', 'critical_reasoning'], covered: false, timeline: 'Next visit', supervisionLevel: 'ongoing_mentorship' }] },
+    { date: '2026-09-10', by: 'me', phase: 'ongoing', level: [3, 5], set: { D23: 2, D24: 2 } },
+    { date: '2026-10-15', by: 'me', phase: 'ongoing', level: [4, 5], competent: true, set: { D23: 3, D24: 3 },
+      notes: {
+        D23: 'Examines the eyes but there is no eye clinic in the district to refer to',
+        D24: 'Ordered urine protein but not kidney function',
+      },
+      gaps: [{ description: 'Annual kidney screening: orders urine protein but not creatinine', domains: ['knowledge'], covered: false, timeline: 'Next visit', supervisionLevel: 'ongoing_mentorship' }] },
   ] },
   { mentee: 'tendai', tool: 'hypertension', sessions: [
     { date: '2026-10-15', by: 'me', phase: 'initial_intensive', level: [2, 3] },
@@ -202,7 +223,8 @@ const SCENARIOS: JourneySpec[] = [
     { date: '2026-08-04', by: 'memory', phase: 'initial_intensive', level: [1, 3], set: { E1: 3, E2: 3 } },
     { date: '2026-09-08', by: 'me', phase: 'initial_intensive', level: [1, 2], set: { E1: 2, E2: 1 },
       notes: { E2: 'Seizure history taken without witness account' },
-      gaps: [{ description: 'Seizure history does not include a witness account or triggers', domains: ['clinical_skills', 'communication'], covered: false, timeline: 'Within 2 weeks', supervisionLevel: 'intensive_mentorship' }] },
+      gaps: [{ description: 'Seizure history does not include a witness account or triggers', domains: ['clinical_skills', 'communication'], covered: false, timeline: 'Within 2 weeks', supervisionLevel: 'intensive_mentorship',
+        addressing: { on: '2026-09-22', by: '2026-10-22', note: 'Practise witness history on the next two visits' } }] },
     { date: '2026-10-13', by: 'me', phase: 'initial_intensive', level: [1, 3],
       gaps: [{ description: 'Does not counsel on medication adherence and driving safety', domains: ['communication', 'attitude'], covered: null, supervisionLevel: 'intensive_mentorship' }] },
   ] },
@@ -436,6 +458,21 @@ function buildJourney(spec: JourneySpec, mentee: CouchDoc, evaluators: Record<Ev
         ...(gap.timeline ? { timeline: gap.timeline } : {}),
         ...(gap.supervisionLevel ? { supervisionLevel: gap.supervisionLevel } : {}),
         ...(gap.resolved ? { resolvedAt, resolutionNote: gap.resolved.note } : {}),
+        ...(gap.addressing
+          ? {
+              status: 'in_progress',
+              targetDate: Date.parse(`${gap.addressing.by}T12:00:00Z`),
+              statusHistory: [{
+                status: 'in_progress',
+                date: dayStart(gap.addressing.on),
+                changedAt: dayStart(gap.addressing.on),
+                by: evaluators.me.id,
+                byName: `${evaluators.me.firstname} ${evaluators.me.lastname}`.trim(),
+                note: gap.addressing.note,
+                targetDate: Date.parse(`${gap.addressing.by}T12:00:00Z`),
+              }],
+            }
+          : {}),
         syncStatus: 'synced',
         syncedAt: resolvedAt ?? round.completedAt,
         createdAt: round.completedAt,
@@ -447,6 +484,22 @@ function buildJourney(spec: JourneySpec, mentee: CouchDoc, evaluators: Record<Ev
   })
 
   return { sessions, gaps }
+}
+
+// Deletes docs in the seeded journeys that the seed doesn't write, such as a
+// session recorded during a demo. CouchDB only: the reporting sync doesn't
+// remove deleted docs from MySQL.
+async function removeExtras(db: string, groups: Set<string>, keep: Set<string>): Promise<void> {
+  const { rows } = await couch<{ rows: Array<{ doc?: CouchDoc }> }>(`/${db}/_all_docs?include_docs=true`)
+  const extras = rows
+    .map(row => row.doc)
+    .filter((doc): doc is CouchDoc => !!doc && groups.has(doc.evaluationGroupId as string) && !keep.has(doc._id))
+  if (!extras.length) return
+  await couch(`/${db}/_bulk_docs`, {
+    method: 'POST',
+    body: JSON.stringify({ docs: extras.map(doc => ({ _id: doc._id, _rev: doc._rev, _deleted: true })) }),
+  })
+  console.log(`  ${db}: removed ${extras.length} added since seeding (${extras.map(doc => doc._id).join(', ')})`)
 }
 
 async function main(): Promise<void> {
@@ -467,8 +520,14 @@ async function main(): Promise<void> {
     demo: true,
     demoDataset: DEMO_DATASET,
   }))
-  const presenter = await couch<CouchDoc>(`/${DB_USERS}/${PRESENTER_ID}`).catch(() => {
-    throw new Error(`Evaluator ${PRESENTER_ID} is not in ${DB_USERS}. Run php artisan couchdb:push-users first.`)
+  const presenter = await couch<CouchDoc>(`/${DB_USERS}/${PRESENTER_ID}`).catch((error: Error) => {
+    if (/: 401 /.test(error.message)) {
+      throw new Error('CouchDB rejected the login. Check NUXT_PUBLIC_COUCHDB_URL in .env, or COUCHDB_USER and COUCHDB_PASSWORD.')
+    }
+    if (/: 404 /.test(error.message)) {
+      throw new Error(`Evaluator ${PRESENTER_ID} is not in ${DB_USERS}. Run php artisan couchdb:push-users first.`)
+    }
+    throw error
   })
   const toRef = (doc: CouchDoc): UserRef => ({
     id: doc._id,
@@ -508,7 +567,14 @@ async function main(): Promise<void> {
 
   if (!only.length) {
     await upsert(DB_DISTRICTS, DISTRICTS, { allowNonDemo: true })
-    await upsert(DB_USERS, [...colleagueDocs, ...Object.values(mentees)])
+    // These ids are the seed's own (stableId), but couchdb:push-users rewrites
+    // the docs from MySQL without the demo tag, so the tag can't be relied on.
+    await upsert(DB_USERS, [...colleagueDocs, ...Object.values(mentees)], { allowNonDemo: true })
+  }
+  if (process.env.SHOWCASE_RESET === '1') {
+    const groups = new Set(sessions.map(doc => doc.evaluationGroupId as string))
+    await removeExtras(DB_SESSIONS, groups, new Set(sessions.map(doc => doc._id)))
+    await removeExtras(DB_GAPS, groups, new Set(gaps.map(doc => doc._id)))
   }
   await upsert(DB_SESSIONS, sessions)
   await upsert(DB_GAPS, gaps)
