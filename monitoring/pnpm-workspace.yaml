@@ -1,5 +1,6 @@
 allowBuilds:
   '@parcel/watcher': true
   esbuild: true
+  ffmpeg-static: true
   leveldown: true
   vue-demi: true

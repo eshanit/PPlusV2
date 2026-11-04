@@ -93,6 +93,10 @@ export default defineNuxtConfig({
       // CouchDB URL including credentials, e.g. http://admin:pass@localhost:5984
       // Set NUXT_PUBLIC_COUCHDB_URL in .env to override
       couchdbUrl: process.env.NUXT_PUBLIC_COUCHDB_URL ?? 'http://admin:1234@localhost:5984',
+      // Database name prefix for both PouchDB and CouchDB, e.g. penplus_sessions.
+      // Set NUXT_PUBLIC_COUCHDB_PREFIX=penplus_demo for a demo build so it uses
+      // the penplus_demo_* databases and leaves real field data alone.
+      couchdbPrefix: process.env.NUXT_PUBLIC_COUCHDB_PREFIX ?? 'penplus',
     }
   },
    devServer: {
