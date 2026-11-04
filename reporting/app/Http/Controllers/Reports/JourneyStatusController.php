@@ -44,6 +44,10 @@ class JourneyStatusController extends Controller
             'facility' => $j->facility_name,
             'totalSessions' => $j->total_sessions,
             'latestAvgScore' => $j->latest_avg_score,
+            'currentAvgScore' => $j->current_avg_score,
+            'requiredAchieved' => $j->required_achieved,
+            'requiredItems' => $j->required_items,
+            'notAssessable' => (int) ($j->not_assessable_items ?? 0),
             'status' => $j->competency_status,
             'sessionsToBasic' => $j->sessions_to_basic_competence,
             'daysToBasic' => $j->days_to_basic_competence,
@@ -55,7 +59,7 @@ class JourneyStatusController extends Controller
         $districtsQuery = District::orderBy('name');
         $facilitiesQuery = Facility::orderBy('name');
         $user = auth()->user();
-        if ($user && ! $user->isAdmin() && $user->district_id) {
+        if ($user && ! $user->isAdmin() && ! $user->isEvaluator() && $user->district_id) {
             $districtsQuery->where('id', $user->district_id);
             $facilitiesQuery->where('district_id', $user->district_id);
         }

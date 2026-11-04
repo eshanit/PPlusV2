@@ -3,13 +3,17 @@ import { useSessionStore } from '~/stores/sessionStore'
 import { useGapStore } from '~/stores/gapStore'
 import { useUserStore } from '~/stores/userStore'
 import { getToolBySlug } from '~/data/evaluationItemData'
-import { useCompetency } from '~/composables/useCompetency'
+import { getCompetencyBreakdown, useCompetency } from '~/composables/useCompetency'
 import { calculateAverage } from '~/composables/useSessionCalculations'
 import type { IGapEntry } from '~/interfaces/IGapEntry'
 import type { ISession } from '~/interfaces/ISession'
 import JourneySummaryCard from '~/components/journey/SummaryCard.vue'
 import JourneySessionCard from '~/components/journey/SessionCard.vue'
+import JourneyCompetencyGrid from '~/components/journey/CompetencyGrid.vue'
+import JourneyCoverageCard from '~/components/journey/CoverageCard.vue'
+import JourneyNotAssessableCard from '~/components/journey/NotAssessableCard.vue'
 import GapCard from '~/components/gap/GapCard.vue'
+import GapStatusModal from '~/components/gap/GapStatusModal.vue'
 import GapForm from '~/components/gap/GapForm.vue'
 
 const route = useRoute()
@@ -23,6 +27,14 @@ const menteeId = computed(() => route.query.menteeId as string)
 const toolSlug = computed(() => route.query.toolSlug as string)
 
 const tool = computed(() => getToolBySlug(toolSlug.value ?? ''))
+
+// Two views of the journey: the session list, or a paper-style competency grid.
+// Kept in the URL so Back and refresh return to the same view.
+type JourneyView = 'sessions' | 'grid'
+const view = computed<JourneyView>(() => route.query.view === 'grid' ? 'grid' : 'sessions')
+function setView(next: JourneyView) {
+  router.replace({ query: { ...route.query, view: next === 'grid' ? 'grid' : undefined } })
+}
 
 await Promise.all([sessionStore.loadAll(), gapStore.loadAll()])
 
@@ -135,6 +147,9 @@ const { status: competencyStatus, isBasicCompetent } = useCompetency(
   tool,
 )
 
+// Items marked not assessable here; shown with the competency status.
+const notAssessableCount = computed(() => getCompetencyBreakdown(sessions.value, tool.value).notAssessable.length)
+
 const averageScore = computed(() => {
   if (sessions.value.length === 0) return '0'
   const latestSession = sessions.value[0]
@@ -172,35 +187,13 @@ const resolvedGaps = computed(() => gaps.value.filter(g => g.resolvedAt))
 
 const showGapForm = ref(false)
 
-const resolvingGap = ref<IGapEntry | null>(null)
-const resolveNote = ref('')
-const resolving = ref(false)
-const showResolveModal = ref(false)
+// Moving a gap between open, being addressed and resolved.
+const statusGap = ref<IGapEntry | null>(null)
+const showStatusModal = ref(false)
 
-function openResolve(gap: IGapEntry) {
-  resolvingGap.value = gap
-  resolveNote.value = ''
-  showResolveModal.value = true
-}
-
-async function confirmResolve() {
-  if (!resolvingGap.value) return
-  resolving.value = true
-  try {
-    const now = Date.now()
-    await gapStore.save({
-      ...resolvingGap.value,
-      resolvedAt: now,
-      resolutionNote: resolveNote.value.trim() || undefined,
-      updatedAt: now,
-    })
-    toast.add({ title: 'Gap resolved', color: 'success', icon: 'i-heroicons-check-circle' })
-    showResolveModal.value = false
-  } catch (err) {
-    toast.add({ title: 'Save failed', description: String(err), color: 'error', icon: 'i-heroicons-x-circle' })
-  } finally {
-    resolving.value = false
-  }
+function openStatus(gap: IGapEntry) {
+  statusGap.value = gap
+  showStatusModal.value = true
 }
 </script>
 
@@ -246,6 +239,7 @@ async function confirmResolve() {
             :class="competencyStatus === 'fully_competent' ? 'text-teal-800 dark:text-teal-200' : 'text-green-800 dark:text-green-200'"
           >
             {{ competencyStatus === 'fully_competent' ? 'Fully Competent' : 'Basic Competency Reached' }}
+            <template v-if="notAssessableCount"> · {{ notAssessableCount }} item{{ notAssessableCount === 1 ? '' : 's' }} not assessable</template>
           </p>
           <p
             class="text-xs mt-0.5"
@@ -253,17 +247,46 @@ async function confirmResolve() {
           >
             {{
               competencyStatus === 'fully_competent'
-                ? 'All items (including advanced) scored 4 or 5. This journey is complete. If a score was given in error, reopen it from the mentee page.'
-                : 'All core items scored 4 or 5. This journey is closed. If a score was given in error, reopen it from the mentee page.'
+                ? 'Every item, including advanced ones, has reached 4 or 5. This journey is complete. If a score was given in error, reopen it from the mentee page.'
+                : 'Every required item has reached 4 or 5. This journey is closed. If a score was given in error, reopen it from the mentee page.'
             }}
           </p>
         </div>
       </div>
 
+      <JourneyCoverageCard v-if="sessions.length > 0 && !isBasicCompetent" :sessions="sessions" :tool="tool" />
+
+      <JourneyNotAssessableCard v-if="sessions.length > 0" :sessions="sessions" :tool="tool" />
+
       <JourneyEchoActivityCard v-if="toolSlug === 'echo' && sessions.length > 0" :sessions="sessions" />
 
+      <!-- View switch -->
+      <div
+        v-if="sessions.length > 0"
+        class="flex gap-1 rounded-xl bg-gray-100 p-1 dark:bg-gray-800"
+        role="group"
+        aria-label="Journey view"
+      >
+        <button
+          v-for="option in ([['sessions', 'Sessions', 'i-heroicons-list-bullet'], ['grid', 'Competency grid', 'i-heroicons-table-cells']] as const)"
+          :key="option[0]"
+          type="button"
+          class="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg px-4 text-base font-semibold transition-colors"
+          :class="view === option[0]
+            ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-900 dark:text-white'
+            : 'text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white'"
+          :aria-pressed="view === option[0]"
+          @click="setView(option[0])"
+        >
+          <UIcon :name="option[2]" class="size-5" />
+          {{ option[1] }}
+        </button>
+      </div>
+
+      <JourneyCompetencyGrid v-if="sessions.length > 0 && view === 'grid'" :sessions="sessions" :tool="tool" />
+
       <!-- Sessions List -->
-      <div v-if="sessions.length > 0" class="space-y-4">
+      <div v-if="sessions.length > 0 && view === 'sessions'" class="space-y-4">
         <h2 class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
           Sessions (sorted by date)
         </h2>
@@ -317,7 +340,7 @@ async function confirmResolve() {
       </div>
 
       <!-- No sessions -->
-      <div v-else class="text-center py-10 text-gray-400">
+      <div v-else-if="sessions.length === 0" class="text-center py-10 text-gray-400">
         <UIcon name="i-heroicons-clipboard-document-list" class="size-10 mx-auto mb-2 text-gray-300" />
         <p class="text-sm">No sessions recorded for this tool yet.</p>
       </div>
@@ -351,7 +374,7 @@ async function confirmResolve() {
             v-for="gap in gaps"
             :key="gap._id"
             :gap="gap"
-            @resolve="openResolve"
+            @status="openStatus"
           />
         </div>
         <div v-else class="text-center py-6 text-gray-400 text-sm">
@@ -373,30 +396,6 @@ async function confirmResolve() {
       :session-round="sessions.length > 0 ? sessionStore.roundNumber(sessions[0]!) : undefined"
     />
 
-    <!-- Resolve modal -->
-    <UModal v-model:open="showResolveModal" title="Resolve Gap">
-      <template #body>
-        <div class="space-y-4">
-          <p class="text-sm text-gray-700 dark:text-gray-300">{{ resolvingGap?.description }}</p>
-          <div>
-            <label class="block text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
-              Resolution Note <span class="text-gray-400 font-normal normal-case tracking-normal">(optional)</span>
-            </label>
-            <UTextarea
-              v-model="resolveNote"
-              placeholder="How was this gap addressed?"
-              :rows="2"
-              class="w-full"
-            />
-          </div>
-        </div>
-      </template>
-      <template #footer>
-        <div class="flex gap-2 justify-end">
-          <UButton variant="ghost" color="neutral" @click="showResolveModal = false">Cancel</UButton>
-          <UButton color="success" :loading="resolving" @click="confirmResolve">Mark Resolved</UButton>
-        </div>
-      </template>
-    </UModal>
+    <GapStatusModal v-model:open="showStatusModal" :gap="statusGap" />
   </div>
 </template>

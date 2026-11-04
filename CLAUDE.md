@@ -53,6 +53,14 @@ menteeScore: 1 | 2 | 3 | 4 | 5 | null
 `null` means N/A or not evaluated. Do not add `mentorScore`, `mentor_score`, or
 autonomy score columns unless the client reverses this decision.
 
+The paper legend's **Mentor row** ("I had to do" … "I did not need to be there")
+is shown as part of each score's meaning, not as a second score. The client
+asked for it on 2026-10-22. `MENTOR_LABELS` in `evaluationItemData.ts` holds the
+wording; `ScoreLegend` shows Score / Mentee / Mentor as a table, and `ScoreRow`
+shows both meanings, labelled, once a score is tapped, as does its previous-score
+line. `ScoreChip` shows both wherever a full score meaning appears (review,
+session details, round lists); its `short` form stays one word. Nothing extra is stored.
+
 ### Unlimited sessions
 
 The old app treated a complete evaluation as exactly 5 sessions. That cap is
@@ -77,11 +85,21 @@ This key represents the full mentee+tool journey.
 
 ### Competency closure rule
 
-The recommended closure rule is:
+Decided 2026-10-22, matching the paper tool and field practice:
 
-- `basic_competent`: all non-advanced tool items have scores 4 or 5.
-- `fully_competent`: all tool items, including advanced items, have scores 4 or
-  5.
+- An item is **achieved** once its most recent score in the journey is 4 or 5.
+  Mentors don't re-rate achieved items, so that score can come from any earlier
+  session. A later lower re-rating makes it not achieved again. N/A never
+  replaces an earlier score. The latest score is the latest session's latest
+  round that rated the item.
+- `basic_competent`: every required (non-advanced) item **in the tool** is
+  achieved, not just items evaluated so far.
+- `fully_competent`: every item in the tool, including advanced items, is
+  achieved.
+
+Implemented in `getCompetencyBreakdown()` (`monitoring/app/composables/useCompetency.ts`)
+and in the `v_evaluation_group_status` view
+(`2026_10_22_000001_competency_from_latest_item_scores`). Keep the two in step.
 
 The app should default to closing on `basic_competent` because the paper tool
 says grey/advanced competencies are not required to be considered competent.
@@ -154,7 +172,10 @@ tool context.
 ### Counselling items
 
 DC1-DC9 counselling competencies are evaluated in every session regardless of
-selected disease tool.
+selected disease tool, **except Echocardiogram** (client request, 2026-10-22).
+`ITool.includesCounselling: false` on the echo tool turns them off; use
+`toolIncludesCounselling(tool)` rather than assuming every tool has them. Older
+Echocardiogram sessions keep any counselling scores they already have.
 
 - Monitoring stores them in `ISession.counsellingScores`.
 - MySQL stores them as normal `evaluation_items` rows under the `counselling`
@@ -349,6 +370,25 @@ Implemented views:
 
 - `v_sessions_numbered`
 - `v_session_averages`
+- `v_evaluation_group_status` (competency rule; see Competency closure rule)
+- `v_journey_progress`: one row per session with the journey's **standing** at
+  that point, from each tool item's latest score so far: `required_achieved` /
+  `required_items`, `total_achieved` / `total_items`, `items_evaluated`,
+  `current_avg_score`
+- `v_journey_summary`: adds the latest session's standing columns;
+  `latest_avg_score` is the last session's average over tool items only
+- `v_day_progress`: round-to-round and day-to-day deltas compare only items
+  scored in both (`intra_day_items`, `day_over_day_items`)
+
+**Partial evaluation (2026-10-22):** mentors score only the competencies they
+observed, so a session's average covers a different item set each time. Never
+compare or average session averages across sessions or mentees. Use standing
+(`v_journey_progress` / `ReportQueryService::standing()`), item-weighted
+averages, or item-by-item deltas. Score trajectory, Cohort progress, Session
+report, Gap report, Journey sessions, Struggling mentees, Needs attention,
+Journey status and Evaluator activity follow this. Item analysis reports
+coverage: journeys and sessions that evaluated the item, and journeys that never
+have.
 
 Useful future reporting view:
 
@@ -397,7 +437,7 @@ Pages built:
 - `mentees/[id].vue` — mentee detail: tool selection, per-tool journey cards with competency status; guards closed journeys (blocks new session with toast)
 - `sessions/new.vue` — session form: tool items + counselling scores, phase selector, notes
 - `sessions/preview.vue` — session preview before save (reads counselling metadata from `counsellingTool`, not hardcoded)
-- `sessions/journey.vue` — journey view: session list sorted by date, competency banner, full gap management (log gap via `GapForm` drawer, resolve via modal)
+- `sessions/journey.vue` — journey view: session list sorted by date, competency banner, full gap management (log gap via `GapForm` drawer, resolve via modal). A Sessions / Competency grid switch (`?view=grid`) shows `CompetencyGrid`: the paper tool's layout, competencies down the side, sessions across the top, each cell the session's latest score, plus Latest and Status columns from the competency rule; tapping a score shows its Mentee/Mentor meanings.
 - `sessions/session.vue` — individual session detail: score summary, score distribution, item scores, counselling scores, session notes
 - `sync.vue` — sync status page
 
@@ -409,7 +449,7 @@ Composables:
 Components:
 
 - `session/`: `ScoreRow`, `ScoreChip`, `EchoActivityCounts`, `EchoActivitySummary`, `PhaseSelector`, `RoundSelector`, `ScoreDistribution`, `ItemScoresList`, `ScoreLegend`
-- `journey/`: `SummaryCard`, `SessionCard`, `EchoActivityCard`
+- `journey/`: `SummaryCard`, `SessionCard`, `EchoActivityCard`, `CompetencyGrid`
 - `gap/`: `GapCard`, `GapForm` (UDrawer bottom sheet)
 
 Still needed:
@@ -520,7 +560,7 @@ Processors:
 
 1. **Compact both DBs** (`sessionsDb.compact()` + `gapsDb.compact()`) — removes MVCC revision history, always safe.
 2. **Skip in-progress journeys** — any `evaluationGroupId` where `getCompetencyStatus` returns `'in_progress'` is left untouched.
-3. **Purge old sessions from closed journeys** — for journeys that are `basic_competent` or `fully_competent`, remove all sessions except the latest, provided `syncStatus === 'synced'` **and** older than 30 days.
+3. **Purge old sessions from closed journeys** — for journeys that are `basic_competent` or `fully_competent`, remove sessions except the latest and any session holding an item's most recent score (competency depends on those), provided `syncStatus === 'synced'` **and** older than 30 days. Deletions are written as `_deleted` + `localPurge: true` tombstones, and the sessions push filter in `startSync()` skips them, so the server copy is never deleted.
 4. **Reload the session store** if any documents were removed.
 
 Exposed state: `cleanupRunning`, `lastCleanupAt`, `lastCleanupPurged`. Triggered manually from `sync.vue`.
@@ -548,7 +588,7 @@ Exposed state: `cleanupRunning`, `lastCleanupAt`, `lastCleanupPurged`. Triggered
 - Do not cap journeys at 5 sessions.
 - Do not create one CouchDB document with nested session arrays.
 - Use tool-namespaced item slugs.
-- Keep counselling as cross-cutting DC1-DC9.
+- Keep counselling as cross-cutting DC1-DC9 (every tool except Echocardiogram).
 - Use `evaluationGroupId` exactly as `${mentee.id}::${toolSlug}`.
 - `sync_checkpoints.last_seq` must remain a string/VARCHAR because CouchDB
   sequences can be strings.
@@ -583,6 +623,68 @@ Exposed state: `cleanupRunning`, `lastCleanupAt`, `lastCleanupPurged`. Triggered
 - **Back navigation is centralised**: the app header shows the Back button on
   every page except `/`. Do not add per-page back arrows. Register a new page's
   fallback parent in `getParentRoute()` in `composables/useBackNavigation.ts`.
-- **Gaps are journey-scoped, not session-scoped**: `IGapEntry` links to
-  `evaluationGroupId`, not to a session `_id`. Gap management belongs on
-  `sessions/journey.vue`. Do not add gap sections to `sessions/session.vue`.
+- **Rounds choose their own competencies**: each `IRound` stores
+  `selectedItemSlugs` / `selectedCounsellingSlugs`. A session's own
+  `selectedItemSlugs` is the union of its rounds. Older sessions without
+  per-round lists fall back to the session list or to what each round scored.
+- **Advanced flags live in two places**: `monitoring/app/data/evaluationItemData.ts`
+  is the source of truth. `reporting/database/data/evaluation_items.json` is
+  generated from it for `ToolsAndItemsSeeder`; regenerate it whenever item data
+  changes, then re-run the seeder, or the dashboard will judge competency on
+  different advanced items than the app.
+- **Gaps replace session notes** (client request, 2026-10-22) and are logged
+  **per round**: the session form ends with "Gaps identified in <round>" for the
+  active round. Drafts live on each `DraftRound.gaps` and are saved by
+  `preview.vue` after the session, each with `sessionId`, `roundId` and 1-based
+  `roundIndex` (synced to `gap_entries.session_id` / `round_index`). Deleting a
+  round deletes its draft gaps. The session form also lists open gaps from earlier
+  sessions. Session notes are no longer entered; notes on older sessions are
+  shown read-only and preserved on edit.
+- **Competency coverage** tracks what a journey has not covered, whoever the
+  evaluator was, so a mentor can pick up a mentee from a colleague. Each tool
+  item is `achieved` (latest ≥4), `pending` (latest <4), `never` or `only_na`.
+  A pending item is *stale* once it has gone `STALE_AFTER_SESSIONS` (2) sessions
+  without a score; achieved items are never flagged. Monitoring:
+  `getJourneyCoverage()` in `composables/useCoverage.ts`, shown by
+  `journey/CoverageCard.vue` on the journey page, by chips on the plan screen in
+  `sessions/new.vue`, by a count on `mentees/[id].vue`, and by the home card
+  "Competencies not yet evaluated" (Mine / All evaluators). Reporting: the
+  `v_item_coverage` view (one row per journey × item) and
+  `CompetencyCoverageController` (`/competency-coverage`, CSV export). Keep the
+  two in step.
+- **Demo data is the showcase set** (2026-10-23): `monitoring/scripts/seed-showcase-couchdb.ts`
+  seeds 10 mentees and 15 journeys, each showing one feature (near-competent,
+  Basic vs Fully Competent, irregular rounds, handed-over journey, coverage
+  gaps, echo counts, struggling mentee, per-round gaps, just started). The
+  presenter is `evaluator@penplus.local`; three colleague evaluators are demo
+  users. Run `php artisan couchdb:push-users` before seeding. The old 100-mentee
+  `seed-demo-couchdb.ts` is kept but no longer used.
+- **Not assessable** (client request, 2026-10-26; see `NOT_ASSESSABLE.md`): a tool
+  item can be marked not assessable at the mentee's facility with a reason code
+  (`IItemScore.notAssessable`, score null). The latest entry wins: a later score
+  lifts the mark, and N/A doesn't. Marked items are left out of Basic and Fully
+  Competent, and out of coverage. Monitoring uses `getNotAssessableItems()` in
+  `useCompetency.ts`. Reporting stores it in `session_item_scores.not_assessable_reason`
+  and `not_assessable_note`, and applies the same rule in `v_evaluation_group_status`,
+  `v_journey_progress`, `v_item_coverage` and `v_latest_item_scores`
+  (migration `2026_10_26_000001`). The report is at `/not-assessable`. Reason labels
+  live in three places; keep them in step.
+- **Evaluators see every district in reporting** (they move between
+  facilities). `ReportScopeService` and `canFilterDistrict()` exempt
+  `isEvaluator()`; only district admins stay district-scoped.
+- **Gap statuses and the Gaps page** (client request, 2026-10-26): a gap is
+  `open` → `in_progress` ("Being addressed", with an optional `targetDate`;
+  overdue once that date has passed) → `resolved`, and a resolved gap can be
+  reopened. `resolvedAt` is the day it was resolved, which the mentor can set to
+  an earlier day. Every change is kept in `statusHistory`. Gaps saved before
+  statuses existed have no `status`, so use `gapStatus()` from
+  `composables/useGapStatus.ts` (resolved when `resolvedAt` is set). Changes go
+  through `GapStatusModal`. `pages/gaps/index.vue` (home button "Gaps", badge
+  shows open gaps, red when any are overdue) groups gaps by journey with
+  Mine / All evaluators, and logs gaps without a session. `GapForm` outside a
+  session asks for the "Identified on" date. Reporting syncs `gap_entries.status`,
+  `target_date` and `status_history` (migration `2026_10_26_000002`).
+- **Gaps still belong to the journey**: `evaluationGroupId` is the owner and gaps
+  are resolved on `sessions/journey.vue`. `sessionId` only records where a gap
+  was found, so `session.vue`, the review page and the form show it read-only
+  (`GapCard readonly`). Gaps logged from the journey page have no `sessionId`.

@@ -290,9 +290,16 @@ class SyncCouchDb extends Command
             throw new RuntimeException("Unknown toolSlug: {$doc['toolSlug']}");
         }
 
+        // Same rule as gapStatus() in the monitoring app: a resolved date wins.
+        $status = isset($doc['resolvedAt'])
+            ? 'resolved'
+            : (($doc['status'] ?? null) === 'in_progress' ? 'in_progress' : 'open');
+
         DB::table('gap_entries')->upsert([
             'id' => $doc['_id'],
             'evaluation_group_id' => $doc['evaluationGroupId'],
+            'session_id' => $doc['sessionId'] ?? null,
+            'round_index' => $doc['roundIndex'] ?? null,
             'mentee_id' => $doc['menteeId'],
             'evaluator_id' => $doc['evaluatorId'],
             'tool_id' => $toolId,
@@ -304,6 +311,13 @@ class SyncCouchDb extends Command
             'covering_later' => $doc['coveringLater'] ?? false,
             'timeline' => $doc['timeline'] ?? null,
             'supervision_level' => $doc['supervisionLevel'] ?? null,
+            'status' => $status,
+            'target_date' => isset($doc['targetDate'])
+                ? date('Y-m-d', intdiv((int) $doc['targetDate'], 1000))
+                : null,
+            'status_history' => is_array($doc['statusHistory'] ?? null)
+                ? json_encode($doc['statusHistory'], JSON_THROW_ON_ERROR)
+                : null,
             'resolution_note' => $doc['resolutionNote'] ?? null,
             'resolved_at' => isset($doc['resolvedAt'])
                 ? date('Y-m-d', intdiv((int) $doc['resolvedAt'], 1000))
@@ -313,6 +327,8 @@ class SyncCouchDb extends Command
             'updated_at' => $this->msToDatetime($doc['updatedAt'] ?? null),
             'synced_at' => now(),
         ], uniqueBy: ['id'], update: [
+            'session_id',
+            'round_index',
             'session_round',
             'description',
             'domains',
@@ -320,6 +336,9 @@ class SyncCouchDb extends Command
             'covering_later',
             'timeline',
             'supervision_level',
+            'status',
+            'target_date',
+            'status_history',
             'resolution_note',
             'resolved_at',
             'couchdb_rev',
@@ -419,8 +438,8 @@ class SyncCouchDb extends Command
     }
 
     /**
-     * @param  array<int, array{itemSlug: string, menteeScore: int|null, notes?: string}>  $scores
-     * @return array<int, array{session_id: string, round_index: int, item_id: int, mentee_score: int|null, notes: string|null}>
+     * @param  array<int, array{itemSlug: string, menteeScore: int|null, notes?: string, notAssessable?: array{reason?: string, note?: string}}>  $scores
+     * @return array<int, array{session_id: string, round_index: int, item_id: int, mentee_score: int|null, notes: string|null, not_assessable_reason: string|null, not_assessable_note: string|null}>
      */
     private function sessionScoreRows(string $sessionId, array $scores, int $roundIndex): array
     {
@@ -433,12 +452,20 @@ class SyncCouchDb extends Command
                 continue;
             }
 
+            // A not-assessable mark only counts on an unscored entry (see NOT_ASSESSABLE.md).
+            $mark = $score['menteeScore'] === null && is_array($score['notAssessable'] ?? null)
+                && is_string($score['notAssessable']['reason'] ?? null)
+                ? $score['notAssessable']
+                : null;
+
             $rows[] = [
                 'session_id' => $sessionId,
                 'round_index' => $roundIndex,
                 'item_id' => (int) $itemId,
                 'mentee_score' => $score['menteeScore'],
                 'notes' => $score['notes'] ?? null,
+                'not_assessable_reason' => $mark ? substr($mark['reason'], 0, 40) : null,
+                'not_assessable_note' => $mark['note'] ?? null,
             ];
         }
 

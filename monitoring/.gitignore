@@ -29,3 +29,6 @@ ios/App/Pods
 ios/App/build
 ios/App/App.xcworkspace
 ios/.build
+
+# Click-through video output
+recordings

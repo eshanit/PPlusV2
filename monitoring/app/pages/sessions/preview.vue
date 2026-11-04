@@ -2,15 +2,20 @@
 import { format } from 'date-fns'
 import { useSessionStore } from '~/stores/sessionStore'
 import { useUserStore } from '~/stores/userStore'
+import { useGapStore } from '~/stores/gapStore'
+import type { IGapEntry } from '~/interfaces/IGapEntry'
+import GapCard from '~/components/gap/GapCard.vue'
 import {
   getToolBySlug,
   counsellingTool,
   scoreBand,
   scoreBackground,
+  toolIncludesCounselling,
   scoreTextColor,
   SCORE_SHORT_LABELS,
 } from '~/data/evaluationItemData'
 import type { IRound, ISession, MentorshipPhase } from '~/interfaces/ISession'
+import type { IItemScore, INotAssessable } from '~/interfaces/IItemScore'
 import { calculateScoreCounts, averageValue } from '~/composables/useSessionCalculations'
 import { getCompetencyBreakdown, getCompetencyStatus } from '~/composables/useCompetency'
 import ScoreDistribution from '~/components/session/ScoreDistribution.vue'
@@ -21,6 +26,7 @@ const router = useRouter()
 const toast = useToast()
 const sessionStore = useSessionStore()
 const userStore = useUserStore()
+const gapStore = useGapStore()
 
 const saving = ref(false)
 const evalDateStr = ref(new Date().toISOString().split('T')[0])
@@ -36,6 +42,7 @@ interface PreviewItem {
   score: number | null
   notes: string
   evaluated?: boolean
+  notAssessable?: INotAssessable
 }
 
 interface PreviewData {
@@ -55,6 +62,8 @@ interface PreviewData {
   evalDate: string
   reopenReason?: string
   notes: string
+  // Gaps logged in the session form, saved together with the session.
+  gaps?: IGapEntry[]
 }
 
 const previewData = ref<PreviewData | null>(null)
@@ -100,8 +109,22 @@ const notScoredCount = computed(() =>
 
 const naCount = computed(() => {
   if (!previewData.value) return 0
-  return previewData.value.items.filter(item => item.evaluated && item.score === null).length
+  return previewData.value.items.filter(item => item.evaluated && item.score === null && !item.notAssessable).length
 })
+
+const notAssessableCount = computed(() =>
+  previewData.value?.items.filter(item => item.notAssessable).length ?? 0)
+
+// The session-level score list saved with the session: one entry per item,
+// with its latest score across the rounds, or its not-assessable mark.
+function sessionScore(item: PreviewItem): IItemScore {
+  return {
+    itemSlug: item.slug,
+    menteeScore: (item.notAssessable ? null : item.score ?? null) as IItemScore['menteeScore'],
+    notes: item.notes?.trim() || undefined,
+    ...(item.notAssessable ? { notAssessable: item.notAssessable } : {}),
+  }
+}
 
 function averageFor(type: PreviewItem['type']): number | null {
   if (!previewData.value) return null
@@ -113,7 +136,10 @@ function averageFor(type: PreviewItem['type']): number | null {
 const averageTiles = computed(() => [
   { key: 'tool', label: `${previewData.value?.toolLabel ?? 'Tool'} average`, value: averageFor('tool') },
   { key: 'counselling', label: 'Counselling average', value: averageFor('counselling') },
-].map(tile => {
+]
+  // Tools without counselling (Echocardiogram) don't get an empty counselling tile.
+  .filter(tile => tile.key !== 'counselling' || toolIncludesCounselling(tool.value) || tile.value !== null)
+  .map(tile => {
   const band = scoreBand(tile.value)
   return {
     ...tile,
@@ -153,16 +179,8 @@ async function saveSession() {
       : [{
           roundId: `legacy-${now}`,
           label: 'Round 1',
-          itemScores: toolItems.map(item => ({
-            itemSlug: item.slug,
-            menteeScore: (item.score ?? null) as 1 | 2 | 3 | 4 | 5 | null,
-            notes: item.notes?.trim() || undefined,
-          })),
-          counsellingScores: counsellingItems.map(item => ({
-            itemSlug: item.slug,
-            menteeScore: (item.score ?? null) as 1 | 2 | 3 | 4 | 5 | null,
-            notes: item.notes?.trim() || undefined,
-          })),
+          itemScores: toolItems.map(sessionScore),
+          counsellingScores: counsellingItems.map(sessionScore),
           startedAt: now,
           completedAt: now,
         }]
@@ -170,7 +188,7 @@ async function saveSession() {
       ? sessionStore.sessions.find(session => session._id === pData.sessionId)
       : undefined
 
-    await sessionStore.save({
+    const savedSession = await sessionStore.save({
       _id: pData.sessionId ?? '',
       _rev: pData.sessionRev ?? existingSession?._rev,
       type: 'session',
@@ -189,16 +207,8 @@ async function saveSession() {
       reopenReason: pData.reopenReason,
       facilityId: mentee.facilityId ?? '',
       districtId: mentee.districtId ?? '',
-      itemScores: toolItems.map(item => ({
-        itemSlug: item.slug,
-        menteeScore: (item.score ?? null) as 1 | 2 | 3 | 4 | 5 | null,
-        notes: item.notes?.trim() || undefined,
-      })),
-      counsellingScores: counsellingItems.map(item => ({
-        itemSlug: item.slug,
-        menteeScore: (item.score ?? null) as 1 | 2 | 3 | 4 | 5 | null,
-        notes: item.notes?.trim() || undefined,
-      })),
+      itemScores: toolItems.map(sessionScore),
+      counsellingScores: counsellingItems.map(sessionScore),
       rounds,
       selectedItemSlugs: pData.selectedItemSlugs ?? toolItems.map(item => item.slug),
       selectedCounsellingSlugs: pData.selectedCounsellingSlugs ?? counsellingItems.map(item => item.slug),
@@ -215,8 +225,30 @@ async function saveSession() {
       updatedAt: now,
     })
 
+    // Save the session's gaps, linked to it. Each gets its own random ID, as
+    // several are saved within the same millisecond.
+    for (const gap of pData.gaps ?? []) {
+      const gapNow = Date.now()
+      await gapStore.save({
+        ...gap,
+        _id: `gap::${evaluationGroupId}::${crypto.randomUUID()}`,
+        evaluationGroupId,
+        sessionId: savedSession._id,
+        identifiedAt: evalDate,
+        syncStatus: 'pending',
+        createdAt: gapNow,
+        updatedAt: gapNow,
+      })
+    }
+
     sessionStorage.removeItem('penplus_session_draft')
-    toast.add({ title: 'Session saved', color: 'success', icon: 'i-heroicons-check-circle' })
+    const gapCount = pData.gaps?.length ?? 0
+    toast.add({
+      title: 'Session saved',
+      description: gapCount ? `${gapCount} gap${gapCount === 1 ? '' : 's'} logged` : undefined,
+      color: 'success',
+      icon: 'i-heroicons-check-circle',
+    })
     router.push(`/mentees/${pData.menteeId}`)
   } catch (err) {
     toast.add({ title: 'Save failed', description: String(err), color: 'error', icon: 'i-heroicons-x-circle' })
@@ -243,9 +275,10 @@ const allItemMetadata = computed(() => {
 function toListItem(item: PreviewItem) {
   return {
     itemSlug: item.slug,
-    menteeScore: item.score,
+    menteeScore: item.notAssessable ? null : item.score,
     notes: item.notes,
     evaluated: item.evaluated ?? true,
+    notAssessable: item.notAssessable,
   }
 }
 
@@ -320,10 +353,7 @@ const draftSession = computed<ISession | null>(() => {
   const p = previewData.value
   if (!p) return null
   const toolItems = p.items.filter(i => i.type === 'tool' && (i.evaluated ?? true))
-  const itemScores = toolItems.map(item => ({
-    itemSlug: item.slug,
-    menteeScore: (item.score ?? null) as 1 | 2 | 3 | 4 | 5 | null,
-  }))
+  const itemScores = toolItems.map(sessionScore)
   return {
     _id: p.sessionId ?? '__review__',
     type: 'session',
@@ -350,29 +380,32 @@ const breakdownAfter = computed(() => draftSession.value
 
 const outcome = computed(() => {
   const after = breakdownAfter.value
-  if (!after || after.plannedCount === 0) return null
+  if (!after || after.requiredCount === 0) return null
 
   if (after.status === 'in_progress') {
     const count = after.basicBelow.length
+    const marked = after.notAssessable.length
     return {
       competent: false,
       title: 'Not yet competent',
-      detail: `${count} required item${count === 1 ? '' : 's'} still need${count === 1 ? 's' : ''} a score of 4 or 5 in the latest session.`,
-      itemsHeading: 'Still below 4',
+      detail: `${after.requiredAchieved} of ${after.requiredCount} required items achieved. ${count} still need${count === 1 ? 's' : ''} a score of 4 or 5. Items already achieved in earlier sessions stay achieved.`
+        + (marked ? ` ${marked} item${marked === 1 ? ' is' : 's are'} not assessable and ${marked === 1 ? "doesn't" : "don't"} count.` : ''),
+      itemsHeading: 'Not yet achieved',
       items: after.basicBelow,
     }
   }
 
   const label = STATUS_LABELS[after.status]
+    + (after.notAssessable.length ? ` · ${after.notAssessable.length} not assessable` : '')
   const unchanged = statusBefore.value === after.status && !previewData.value?.reopenReason
   const advancedCount = after.advancedBelow.length
   return {
     competent: true,
     title: unchanged ? `Journey stays ${label}` : `Saving will mark this journey ${label}`,
     detail: after.status === 'fully_competent'
-      ? 'Every planned item, including advanced ones, scores 4 or 5. The journey will close.'
-      : `Every required item scores 4 or 5, so the journey will close. ${advancedCount} advanced item${advancedCount === 1 ? ' is' : 's are'} below 4, which is not required.`,
-    itemsHeading: advancedCount ? 'Advanced items below 4 (not required)' : '',
+      ? 'Every item in the tool, including advanced ones, has reached 4 or 5. The journey will close.'
+      : `Every required item in the tool has reached 4 or 5, so the journey will close. ${advancedCount} advanced item${advancedCount === 1 ? ' has' : 's have'} not, which is not required.`,
+    itemsHeading: advancedCount ? 'Advanced items not yet achieved (not required)' : '',
     items: after.advancedBelow,
   }
 })
@@ -462,6 +495,19 @@ const saveBlockedReason = computed(() => {
 })
 
 const roundCount = computed(() => previewData.value?.rounds?.length ?? 1)
+
+// The session's gaps, grouped under the round they were found in.
+const gapsByRound = computed(() => {
+  const rounds = previewData.value?.rounds ?? []
+  const gaps = previewData.value?.gaps ?? []
+  return rounds
+    .map((round, index) => ({
+      key: round.roundId,
+      label: round.label || `Round ${index + 1}`,
+      gaps: gaps.filter(gap => gap.roundId === round.roundId),
+    }))
+    .filter(group => group.gaps.length > 0)
+})
 </script>
 
 <template>
@@ -566,6 +612,9 @@ const roundCount = computed(() => previewData.value?.rounds?.length ?? 1)
         <div class="rounded-lg border border-gray-200 bg-white p-3 text-center dark:border-gray-700 dark:bg-gray-900">
           <p class="text-2xl font-bold text-gray-900 dark:text-white">{{ naCount }}</p>
           <p class="text-sm text-gray-600 dark:text-gray-300">Marked N/A</p>
+          <p v-if="notAssessableCount" class="mt-1 text-sm font-semibold text-slate-700 dark:text-slate-300">
+            {{ notAssessableCount }} not assessable
+          </p>
         </div>
         <div
           v-for="tile in averageTiles"
@@ -689,18 +738,27 @@ const roundCount = computed(() => previewData.value?.rounds?.length ?? 1)
         </div>
       </details>
 
-      <!-- Session Notes -->
-      <div class="bg-white dark:bg-gray-900 rounded-xl shadow-sm border border-gray-100 dark:border-gray-800 p-4">
-        <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider block mb-2">
-          Session Notes <span class="text-gray-400 font-normal normal-case tracking-normal">(optional)</span>
-        </label>
-        <UTextarea
-          v-model="notes"
-          placeholder="Any observations or comments about this session…"
-          :rows="3"
-          class="w-full"
-        />
-      </div>
+      <!-- Gaps identified in this session (replaces session notes) -->
+      <section class="space-y-2 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
+        <h2 class="text-base font-semibold text-gray-900 dark:text-white">
+          Gaps identified in this session ({{ previewData.gaps?.length ?? 0 }})
+        </h2>
+        <template v-if="previewData.gaps?.length">
+          <div v-for="group in gapsByRound" :key="group.key" class="space-y-2">
+            <h3 v-if="roundCount > 1" class="text-sm font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-300">
+              {{ group.label }}
+            </h3>
+            <GapCard v-for="(gap, index) in group.gaps" :key="index" :gap="gap" readonly />
+          </div>
+        </template>
+        <p v-else class="text-sm text-gray-500 dark:text-gray-400">
+          No gaps logged. Use Back to edit to add one.
+        </p>
+        <div v-if="notes.trim()" class="rounded-lg bg-gray-50 px-3 py-2 dark:bg-gray-800">
+          <p class="text-sm font-semibold text-gray-700 dark:text-gray-200">Notes recorded with this session</p>
+          <p class="mt-0.5 whitespace-pre-line text-sm text-gray-600 dark:text-gray-300">{{ notes }}</p>
+        </div>
+      </section>
 
       <!-- Actions -->
       <div class="sticky bottom-2 z-20 rounded-xl border border-gray-200 bg-white/95 p-3 shadow-lg backdrop-blur dark:border-gray-700 dark:bg-gray-900/95">

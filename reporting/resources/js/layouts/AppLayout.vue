@@ -3,6 +3,7 @@ import Button from '../components/ui/Button.vue';
 import { Link, usePage } from '@inertiajs/vue3';
 import {
     Activity,
+    Ban,
     BarChart2,
     BarChart3,
     ChevronRight,
@@ -12,6 +13,7 @@ import {
     Flame,
     Gauge,
     LayoutDashboard,
+    ListChecks,
     LogOut,
     PieChart,
     Settings,
@@ -42,6 +44,8 @@ const sections = computed(() => {
             label: 'Journey Reports',
             items: [
                 { href: '/journey-status', label: 'Journey Status', icon: Target },
+                { href: '/competency-coverage', label: 'Competency Coverage', icon: ListChecks },
+                { href: '/not-assessable', label: 'Not Assessable', icon: Ban },
                 { href: '/tool-analysis', label: 'Tool Analysis', icon: BarChart2 },
                 { href: '/tool-score-distribution', label: 'Score Distribution', icon: PieChart },
                 { href: '/hot-spots', label: 'Hot Spots', icon: Flame, pro: true },

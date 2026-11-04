@@ -2,11 +2,16 @@
 import { format } from 'date-fns'
 import { useUserStore } from '~/stores/userStore'
 import { useSessionStore } from '~/stores/sessionStore'
-import { counsellingTool, getToolBySlug } from '~/data/evaluationItemData'
-import { getCompetencyStatus } from '~/composables/useCompetency'
-import type { IItemScore } from '~/interfaces/IItemScore'
+import { useGapStore } from '~/stores/gapStore'
+import { counsellingTool, getToolBySlug, notAssessableLabel, toolIncludesCounselling } from '~/data/evaluationItemData'
+import { getCompetencyStatus, getLatestItemScores, getNotAssessableItems } from '~/composables/useCompetency'
+import { getJourneyCoverage } from '~/composables/useCoverage'
+import type { IItemScore, INotAssessable } from '~/interfaces/IItemScore'
 import type { IEvalItem } from '~/interfaces/IEvalItem'
 import type { IRound, ISession, MentorshipPhase } from '~/interfaces/ISession'
+import type { IGapEntry } from '~/interfaces/IGapEntry'
+import GapForm from '~/components/gap/GapForm.vue'
+import GapCard from '~/components/gap/GapCard.vue'
 import SessionScoreRow from '~/components/session/ScoreRow.vue'
 import ScoreLegend from '~/components/session/ScoreLegend.vue'
 import { echoAccuracy } from '~/composables/useSessionCalculations'
@@ -25,8 +30,15 @@ type ItemKind = 'tool' | 'counselling'
 interface DraftRound {
   roundId: string
   label: string
+  // Competencies chosen for this round. Each round can choose different items.
+  itemSlugs: string[]
+  counsellingSlugs: string[]
+  // Gaps found in this round. Drafts until the session is saved.
+  gaps: IGapEntry[]
   scores: Record<string, ScoreValue>
   notes: Record<string, string>
+  // Items this round marks not assessable. Their score is null.
+  notAssessable: Record<string, INotAssessable>
   notesText: string
   startedAt: number
 }
@@ -47,15 +59,17 @@ interface PreviousAssessment {
   evalDate: number
   sessionNumber: number
   roundNumber: number
+  notAssessable?: INotAssessable
 }
 
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 const sessionStore = useSessionStore()
+const gapStore = useGapStore()
 const toast = useToast()
 
-await Promise.all([userStore.loadUsers(), sessionStore.loadAll()])
+await Promise.all([userStore.loadUsers(), sessionStore.loadAll(), gapStore.loadAll()])
 
 const menteeId = computed(() => String(route.query.menteeId ?? ''))
 const toolSlug = computed(() => String(route.query.toolSlug ?? ''))
@@ -98,15 +112,61 @@ const latestJourneyDateStr = computed(() => {
 
 const phase = ref<MentorshipPhase | null>(null)
 const evalDateStr = ref(format(new Date(), 'yyyy-MM-dd'))
+// Session notes are no longer entered (client request): gaps take their place.
+// Notes on older sessions are kept and saved unchanged when they're edited.
 const sessionNotes = ref('')
+
+// Gaps are logged per round and held on the round as drafts until the session
+// is saved, so a discarded session (or deleted round) leaves no gaps behind.
+const showGapForm = ref(false)
+
+function addDraftGap(gap: IGapEntry) {
+  const round = rounds[activeRoundIndex.value]
+  if (round) round.gaps = [...round.gaps, gap]
+}
+
+function removeDraftGap(index: number) {
+  const round = rounds[activeRoundIndex.value]
+  if (round) round.gaps = round.gaps.filter((_, i) => i !== index)
+}
 const echocardiogramsPerformedInput = ref('')
 const echocardiogramsCorrectDiagnosisInput = ref('')
 const saving = ref(false)
 const activeStep = ref<'plan' | 'observe'>('plan')
 const activeRoundIndex = ref(0)
-const selectedItemSlugs = ref<string[]>([])
-const selectedCounsellingSlugs = ref(counsellingTool.items.map(item => item.slug))
+// Counselling items chosen by default in a new round: all of them, unless the
+// tool leaves counselling out (Echocardiogram).
+function defaultCounsellingSlugs(): string[] {
+  return toolIncludesCounselling(tool.value) ? counsellingTool.items.map(item => item.slug) : []
+}
+
 const rounds = reactive<DraftRound[]>([createDraftRound(1)])
+
+// The competency screen edits the active round's selection.
+const selectedItemSlugs = computed<string[]>({
+  get: () => rounds[activeRoundIndex.value]?.itemSlugs ?? [],
+  set: (slugs) => {
+    const round = rounds[activeRoundIndex.value]
+    if (round) round.itemSlugs = slugs
+  },
+})
+const selectedCounsellingSlugs = computed<string[]>({
+  get: () => rounds[activeRoundIndex.value]?.counsellingSlugs ?? [],
+  set: (slugs) => {
+    const round = rounds[activeRoundIndex.value]
+    if (round) round.counsellingSlugs = slugs
+  },
+})
+
+// Everything evaluated in any round of this session, in tool order.
+const sessionItemSlugs = computed(() => {
+  const chosen = new Set(rounds.flatMap(round => round.itemSlugs))
+  return (tool.value?.items ?? []).map(item => item.slug).filter(slug => chosen.has(slug))
+})
+const sessionCounsellingSlugs = computed(() => {
+  const chosen = new Set(rounds.flatMap(round => round.counsellingSlugs))
+  return counsellingTool.items.map(item => item.slug).filter(slug => chosen.has(slug))
+})
 
 function compareSessions(a: ISession, b: ISession): number {
   return a.evalDate - b.evalDate
@@ -139,6 +199,65 @@ const sessionsBeforeCurrent = computed(() => {
 
 const currentSessionNumber = computed(() => sessionsBeforeCurrent.value.length + 1)
 
+// Gaps already saved against the active round of the session being edited.
+// Gaps saved before rounds were recorded on gaps show under the first round.
+const existingRoundGaps = computed(() => {
+  if (!editId.value) return []
+  const round = rounds[activeRoundIndex.value]
+  return gapStore.gaps.filter(gap => gap.sessionId === editId.value
+    && (gap.roundId ? gap.roundId === round?.roundId : activeRoundIndex.value === 0))
+})
+
+// Open gaps from earlier sessions in this journey, oldest first, so the mentor
+// has them in front of them when starting the next visit.
+const openEarlierGaps = computed(() =>
+  gapStore.gaps
+    .filter(gap => gap.evaluationGroupId === evaluationGroupId.value
+      && !gap.resolvedAt
+      && (!editId.value || gap.sessionId !== editId.value))
+    .sort((a, b) => a.identifiedAt - b.identifiedAt))
+
+// Items whose latest score in earlier sessions is already 4 or 5. Under the
+// competency rule they stay achieved, so mentors don't need to re-rate them.
+const achievedItems = computed(() => {
+  const achieved = new Map<string, { score: number; evalDate: number }>()
+  for (const [slug, entry] of getLatestItemScores(sessionsBeforeCurrent.value)) {
+    if (entry.score >= 4) achieved.set(slug, entry)
+  }
+  return achieved
+})
+
+// Coverage so far, regardless of evaluator: items never evaluated and items
+// below 4 not rated recently, so they can be included in this visit. Not shown
+// on a journey's first session, when nothing has been evaluated yet.
+const priorCoverage = computed(() => {
+  if (sessionsBeforeCurrent.value.length === 0) return new Map()
+  return new Map(getJourneyCoverage(sessionsBeforeCurrent.value, tool.value).items.map(c => [c.item.slug, c]))
+})
+
+function coverageLabel(slug: string): string | undefined {
+  const c = priorCoverage.value.get(slug)
+  if (!c) return undefined
+  if (c.status === 'never') return 'Not yet evaluated'
+  if (c.status === 'only_na') return 'Only N/A so far'
+  if (c.stale) return `Not rated for ${c.sessionsSince} sessions`
+  return undefined
+}
+
+// Items marked not assessable in earlier sessions. The mark carries forward
+// until someone scores the item, so they don't need selecting again.
+const priorNotAssessable = computed(() => getNotAssessableItems(sessionsBeforeCurrent.value))
+
+function notAssessableChip(slug: string): string | undefined {
+  const entry = priorNotAssessable.value.get(slug)
+  return entry ? `Not assessable · ${notAssessableLabel(entry.reason)}` : undefined
+}
+
+function achievedLabel(slug: string): string | undefined {
+  const entry = achievedItems.value.get(slug)
+  return entry ? `Achieved · ${entry.score} on ${format(new Date(entry.evalDate), 'd MMM')}` : undefined
+}
+
 const allGroups = computed<ItemGroup[]>(() => {
   if (!tool.value) return []
   const toolGroups: ItemGroup[] = (tool.value.groups ?? []).map(group => ({
@@ -150,6 +269,8 @@ const allGroups = computed<ItemGroup[]>(() => {
       .filter((item): item is IEvalItem => item !== undefined)
       .map(item => ({ ...item, kind: 'tool' })),
   }))
+
+  if (!toolIncludesCounselling(tool.value)) return toolGroups
 
   toolGroups.push({
     slug: 'general-counselling',
@@ -230,7 +351,7 @@ const isValid = computed(() =>
   && !!evalDateStr.value
   && !dateBeforeReopenedJourney.value
   && !echoActivityError.value
-  && selectedItemSlugs.value.length > 0
+  && sessionItemSlugs.value.length > 0
   && rounds.length > 0)
 
 const evaluationItemCount = computed(() =>
@@ -249,36 +370,48 @@ const evaluationSlugs = computed(() => [
 const hasUnsavedChanges = computed(() => {
   if (editId.value) return true
   return phase.value !== null
-    || !!sessionNotes.value.trim()
+    || rounds.some(round => round.gaps.length > 0)
     || !!echocardiogramsPerformedInput.value
     || !!echocardiogramsCorrectDiagnosisInput.value
     || rounds.some(round => Object.keys(round.scores).length > 0
+      || Object.keys(round.notAssessable).length > 0
       || Object.values(round.notes).some(note => note.trim())
       || !!round.notesText.trim())
-    || selectedItemSlugs.value.length > 0
-    || selectedCounsellingSlugs.value.length !== counsellingTool.items.length
+    || rounds.some(round => round.itemSlugs.length > 0
+      || round.counsellingSlugs.length !== defaultCounsellingSlugs().length)
 })
 
 const allowNavigation = ref(false)
 const showLeaveConfirm = ref(false)
 let leaveResolver: ((value: boolean) => void) | null = null
 
-function createDraftRound(index: number, round?: IRound): DraftRound {
+function createDraftRound(
+  index: number,
+  round?: IRound,
+  selection?: { items: string[]; counselling: string[] },
+): DraftRound {
   const scores: Record<string, ScoreValue> = {}
   const notes: Record<string, string> = {}
+  const notAssessable: Record<string, INotAssessable> = {}
 
   if (round) {
     for (const score of [...round.itemScores, ...round.counsellingScores]) {
       scores[score.itemSlug] = score.menteeScore
       if (score.notes) notes[score.itemSlug] = score.notes
+      if (score.notAssessable) notAssessable[score.itemSlug] = score.notAssessable
     }
   }
 
   return {
     roundId: round?.roundId ?? `round-${crypto.randomUUID()}`,
     label: round?.label ?? `Round ${index}`,
+    itemSlugs: [...(selection?.items ?? round?.selectedItemSlugs ?? [])],
+    counsellingSlugs: [...(selection?.counselling ?? round?.selectedCounsellingSlugs
+      ?? defaultCounsellingSlugs())],
+    gaps: [],
     scores,
     notes,
+    notAssessable,
     notesText: round?.notes ?? '',
     startedAt: round?.startedAt ?? Date.now(),
   }
@@ -313,6 +446,7 @@ function previousAssessment(itemSlug: string): PreviousAssessment | undefined {
         evalDate: new Date(`${evalDateStr.value}T12:00:00`).getTime(),
         sessionNumber: currentSessionNumber.value,
         roundNumber: index + 1,
+        notAssessable: round.notAssessable[itemSlug],
       }
     }
   }
@@ -329,6 +463,7 @@ function previousAssessment(itemSlug: string): PreviousAssessment | undefined {
           evalDate: session.evalDate,
           sessionNumber: sessionsBeforeCurrent.value.findIndex(previous => previous._id === session._id) + 1,
           roundNumber: roundIndex + 1,
+          notAssessable: score.notAssessable,
         }
       }
     }
@@ -355,9 +490,10 @@ const showRoundConfirm = ref(false)
 const pendingRoundIndex = ref<number | null>(null)
 
 function requestPlanChanges(changes: PlanChange[]) {
+  const round = rounds[activeRoundIndex.value]
   const scoredRemovals = changes.filter(change =>
-    !change.selected && rounds.some(round =>
-      hasScore(round, change.slug) || !!round.notes[change.slug]?.trim()))
+    !change.selected && !!round
+    && (hasScore(round, change.slug) || !!round.notes[change.slug]?.trim()))
 
   if (scoredRemovals.length) {
     pendingPlanChanges.value = changes
@@ -377,9 +513,11 @@ function applyPlanChanges(changes: PlanChange[]) {
       selected.value = [...selected.value, change.slug]
     } else if (!change.selected && selected.value.includes(change.slug)) {
       selected.value = selected.value.filter(slug => slug !== change.slug)
-      for (const round of rounds) {
+      const round = rounds[activeRoundIndex.value]
+      if (round) {
         delete round.scores[change.slug]
         delete round.notes[change.slug]
+        delete round.notAssessable[change.slug]
       }
     }
   }
@@ -422,13 +560,21 @@ function addRound() {
     const match = /^Round (\d+)$/.exec(round.label)
     return Math.max(highest, match ? Number(match[1]) : 0)
   }, 0)
-  rounds.push(createDraftRound(highestRoundNumber + 1))
+  const previous = rounds[activeRoundIndex.value]
+  rounds.push(createDraftRound(highestRoundNumber + 1, undefined, {
+    items: previous?.itemSlugs ?? [],
+    counselling: previous?.counsellingSlugs ?? defaultCounsellingSlugs(),
+  }))
   activeRoundIndex.value = rounds.length - 1
+  // Let the mentor confirm or change which competencies this round covers.
+  activeStep.value = 'plan'
 }
 
 function removeRound(index: number) {
   if (rounds.length <= 1 || !rounds[index]) return
   const hasData = Object.keys(rounds[index].scores).length > 0
+    || Object.keys(rounds[index].notAssessable).length > 0
+    || rounds[index].gaps.length > 0
     || !!rounds[index].notesText.trim()
     || Object.values(rounds[index].notes).some(note => note.trim())
   if (!hasData) {
@@ -455,6 +601,27 @@ function setScore(slug: string, value: ScoreValue) {
       ...activeRound.value.scores,
       [slug]: value,
     }
+    // N/A has no notes field, so don't keep a hidden note from an earlier score.
+    if (value === null) delete activeRound.value.notes[slug]
+    // Any score, including N/A, replaces a not-assessable mark in this round.
+    delete activeRound.value.notAssessable[slug]
+  }
+}
+
+// Mark an item not assessable in the active round, or remove the mark. The
+// score is null while marked; removing the mark leaves the item unscored.
+function setNotAssessable(slug: string, value: INotAssessable | undefined) {
+  const round = activeRound.value
+  if (!round) return
+  if (value) {
+    round.scores = { ...round.scores, [slug]: null }
+    round.notAssessable = { ...round.notAssessable, [slug]: value }
+    delete round.notes[slug]
+  } else {
+    const { [slug]: _removed, ...rest } = round.notAssessable
+    round.notAssessable = rest
+    const { [slug]: _score, ...scores } = round.scores
+    round.scores = scores
   }
 }
 
@@ -470,18 +637,19 @@ function parseCount(value: string): number | undefined {
 }
 
 function roundScores(round: DraftRound, kind: ItemKind): IItemScore[] {
-  const selectedSlugs = kind === 'tool' ? selectedItemSlugs.value : selectedCounsellingSlugs.value
+  const selectedSlugs = kind === 'tool' ? round.itemSlugs : round.counsellingSlugs
   const itemOrder = kind === 'tool'
     ? (tool.value?.items.map(item => item.slug) ?? [])
-    : counsellingTool.items.map(item => item.slug)
+    : defaultCounsellingSlugs()
   const allowedSlugs = new Set(selectedSlugs)
 
   return itemOrder
     .filter(slug => allowedSlugs.has(slug) && hasScore(round, slug))
     .map(itemSlug => ({
       itemSlug,
-      menteeScore: round.scores[itemSlug] ?? null,
+      menteeScore: round.notAssessable[itemSlug] ? null : round.scores[itemSlug] ?? null,
       notes: round.notes[itemSlug]?.trim() || undefined,
+      ...(round.notAssessable[itemSlug] ? { notAssessable: round.notAssessable[itemSlug] } : {}),
     }))
 }
 
@@ -492,6 +660,8 @@ function buildReviewPayload() {
     label: round.label.trim() || `Round ${rounds.indexOf(round) + 1}`,
     itemScores: roundScores(round, 'tool'),
     counsellingScores: roundScores(round, 'counselling'),
+    selectedItemSlugs: [...round.itemSlugs],
+    selectedCounsellingSlugs: [...round.counsellingSlugs],
     notes: round.notesText.trim() || undefined,
     startedAt: round.startedAt,
     completedAt: Date.now(),
@@ -499,17 +669,27 @@ function buildReviewPayload() {
 
   const metadata = allGroups.value.flatMap(group => group.items)
   const items = metadata
-    .filter(item => isSelected(item))
+    .filter(item => item.kind === 'counselling'
+      ? sessionCounsellingSlugs.value.includes(item.slug)
+      : sessionItemSlugs.value.includes(item.slug))
     .map(item => {
       let evaluated = false
       let score: ScoreValue = null
       let note = ''
+      let notAssessable: INotAssessable | undefined
+      // The latest entry wins: a score lifts an earlier mark, a mark replaces an earlier score.
       for (const round of reviewRounds) {
         const scores = item.kind === 'counselling' ? round.counsellingScores : round.itemScores
         const current = scores.find(candidate => candidate.itemSlug === item.slug)
         if (current) {
           evaluated = true
-          if (current.menteeScore !== null) score = current.menteeScore
+          if (current.menteeScore !== null) {
+            score = current.menteeScore
+            notAssessable = undefined
+          } else if (current.notAssessable) {
+            score = null
+            notAssessable = current.notAssessable
+          }
           if (current.notes) note = current.notes
         }
       }
@@ -522,6 +702,7 @@ function buildReviewPayload() {
         score,
         notes: note,
         evaluated,
+        ...(notAssessable ? { notAssessable } : {}),
       }
     })
 
@@ -532,8 +713,8 @@ function buildReviewPayload() {
     toolLabel: tool.value.label,
     items,
     rounds: reviewRounds,
-    selectedItemSlugs: [...selectedItemSlugs.value],
-    selectedCounsellingSlugs: [...selectedCounsellingSlugs.value],
+    selectedItemSlugs: [...sessionItemSlugs.value],
+    selectedCounsellingSlugs: [...sessionCounsellingSlugs.value],
     ...(tool.value.slug === 'echo'
       ? {
           echocardiogramsPerformed: echocardiogramsPerformed.value,
@@ -546,6 +727,12 @@ function buildReviewPayload() {
     evalDate: evalDateStr.value,
     reopenReason: reopenReason.value,
     notes: sessionNotes.value,
+    // Each gap records the round it was found in.
+    gaps: rounds.flatMap((round, index) => round.gaps.map(gap => ({
+      ...gap,
+      roundId: round.roundId,
+      roundIndex: index + 1,
+    }))),
   }
 }
 
@@ -561,8 +748,6 @@ function snapshotDraft() {
     echocardiogramsCorrectDiagnosisInput: echocardiogramsCorrectDiagnosisInput.value,
     activeStep: activeStep.value,
     activeRoundIndex: activeRoundIndex.value,
-    selectedItemSlugs: selectedItemSlugs.value,
-    selectedCounsellingSlugs: selectedCounsellingSlugs.value,
     rounds,
   }))
 }
@@ -577,20 +762,25 @@ function hydrateDraft(draft: Record<string, unknown>): boolean {
   echocardiogramsPerformedInput.value = String(draft.echocardiogramsPerformedInput ?? '')
   echocardiogramsCorrectDiagnosisInput.value = String(draft.echocardiogramsCorrectDiagnosisInput ?? '')
   activeStep.value = draft.activeStep === 'observe' ? 'observe' : 'plan'
-  selectedItemSlugs.value = Array.isArray(draft.selectedItemSlugs)
+  // Drafts saved before per-round selection kept one session-wide list.
+  const legacyItems = Array.isArray(draft.selectedItemSlugs)
     ? draft.selectedItemSlugs.filter((slug): slug is string => typeof slug === 'string')
     : []
-  selectedCounsellingSlugs.value = Array.isArray(draft.selectedCounsellingSlugs)
+  const legacyCounselling = Array.isArray(draft.selectedCounsellingSlugs)
     ? draft.selectedCounsellingSlugs.filter((slug): slug is string => typeof slug === 'string')
-    : counsellingTool.items.map(item => item.slug)
+    : defaultCounsellingSlugs()
 
   const storedRounds = Array.isArray(draft.rounds) ? draft.rounds as DraftRound[] : []
   if (storedRounds.length) {
     rounds.splice(0, rounds.length, ...storedRounds.map((round, index) => ({
       roundId: round.roundId,
       label: round.label || `Round ${index + 1}`,
+      itemSlugs: Array.isArray(round.itemSlugs) ? round.itemSlugs : legacyItems,
+      counsellingSlugs: Array.isArray(round.counsellingSlugs) ? round.counsellingSlugs : legacyCounselling,
+      gaps: Array.isArray(round.gaps) ? round.gaps : [],
       scores: round.scores ?? {},
       notes: round.notes ?? {},
+      notAssessable: round.notAssessable ?? {},
       notesText: round.notesText ?? '',
       startedAt: round.startedAt ?? Date.now(),
     })))
@@ -618,12 +808,17 @@ function hydrateSession(session: ISession) {
     startedAt: session.createdAt,
   }]
 
-  selectedItemSlugs.value = session.selectedItemSlugs
-    ?? [...new Set(storedRounds.flatMap(round => round.itemScores.map(score => score.itemSlug)))]
-  selectedCounsellingSlugs.value = session.selectedCounsellingSlugs
-    ?? [...new Set(storedRounds.flatMap(round => round.counsellingScores.map(score => score.itemSlug)))]
-
-  rounds.splice(0, rounds.length, ...storedRounds.map((round, index) => createDraftRound(index + 1, round)))
+  // Older sessions stored one list for the whole session. A single-round
+  // session uses it; otherwise each round falls back to what it scored.
+  const singleRound = storedRounds.length === 1
+  rounds.splice(0, rounds.length, ...storedRounds.map((round, index) => createDraftRound(index + 1, round, {
+    items: round.selectedItemSlugs
+      ?? (singleRound && session.selectedItemSlugs ? session.selectedItemSlugs : round.itemScores.map(score => score.itemSlug)),
+    counselling: round.selectedCounsellingSlugs
+      ?? (singleRound && session.selectedCounsellingSlugs
+        ? session.selectedCounsellingSlugs
+        : round.counsellingScores.map(score => score.itemSlug)),
+  })))
   activeRoundIndex.value = 0
   activeStep.value = 'observe'
 }
@@ -677,7 +872,7 @@ onBeforeRouteLeave(() => {
 
 function viewEvaluation() {
   if (!isValid.value) {
-    if (!selectedItemSlugs.value.length) activeStep.value = 'plan'
+    if (!sessionItemSlugs.value.length) activeStep.value = 'plan'
     return
   }
   const payload = buildReviewPayload()
@@ -699,11 +894,11 @@ function viewEvaluation() {
         </div>
         <div class="flex shrink-0 items-center gap-1 text-xs">
           <span class="rounded-full px-2.5 py-1" :class="activeStep === 'plan' ? 'bg-primary-100 font-semibold text-primary-800 dark:bg-primary-900 dark:text-primary-200' : 'text-gray-500'">
-            1. Plan
+            1. Competencies
           </span>
           <span class="text-gray-300">›</span>
           <span class="rounded-full px-2.5 py-1" :class="activeStep === 'observe' ? 'bg-primary-100 font-semibold text-primary-800 dark:bg-primary-900 dark:text-primary-200' : 'text-gray-500'">
-            2. Observe
+            2. Scores
           </span>
         </div>
       </div>
@@ -735,6 +930,24 @@ function viewEvaluation() {
         <p class="font-medium">This session reopens a completed journey.</p>
         <p class="mt-0.5 text-xs">Reason: {{ reopenReason }}</p>
       </div>
+
+      <details
+        v-if="openEarlierGaps.length"
+        class="group rounded-xl border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/30"
+        :open="openEarlierGaps.length <= 3"
+      >
+        <summary class="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3">
+          <span class="flex items-center gap-2 font-semibold text-amber-900 dark:text-amber-100">
+            <UIcon name="i-heroicons-exclamation-triangle" class="size-5" />
+            Open gaps from earlier sessions ({{ openEarlierGaps.length }})
+          </span>
+          <UIcon name="i-heroicons-chevron-right" class="size-5 shrink-0 text-amber-700 transition-transform group-open:rotate-90" />
+        </summary>
+        <div class="space-y-2 border-t border-amber-200 p-3 dark:border-amber-900">
+          <GapCard v-for="gap in openEarlierGaps" :key="gap._id" :gap="gap" readonly />
+          <p class="text-sm text-amber-900 dark:text-amber-200">Resolve gaps from the journey page once they've been addressed.</p>
+        </div>
+      </details>
 
       <section class="grid gap-4 sm:grid-cols-2">
         <div id="session-date" class="scroll-mt-36">
@@ -773,13 +986,15 @@ function viewEvaluation() {
       <section v-if="activeStep === 'plan'" class="space-y-4">
         <div class="flex flex-wrap items-end justify-between gap-2">
           <div>
-            <h2 class="text-base font-semibold text-gray-900 dark:text-white">Plan today's observation</h2>
+            <h2 class="text-base font-semibold text-gray-900 dark:text-white">
+              Choose the competencies evaluated<template v-if="rounds.length > 1"> · {{ activeRound?.label }}</template>
+            </h2>
             <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              Select the competencies you expect to observe. You can choose a subset in each section.
+              Select the competencies you evaluated, based on all the patients seen with the mentee. Items the mentee has already achieved are marked.
             </p>
           </div>
           <p class="text-xs font-medium text-gray-600 dark:text-gray-300">
-            {{ selectedToolItems }} tool items · {{ selectedCounsellingCount }}/{{ counsellingTool.items.length }} counselling
+            {{ selectedToolItems }} tool items<template v-if="toolIncludesCounselling(tool)"> · {{ selectedCounsellingCount }}/{{ counsellingTool.items.length }} counselling</template>
           </p>
         </div>
 
@@ -825,7 +1040,30 @@ function viewEvaluation() {
               >
                 {{ item.number }}
               </span>
-              <span class="flex-1 text-base leading-snug text-gray-900 dark:text-gray-100">{{ item.title }}</span>
+              <span class="flex-1 text-base leading-snug text-gray-900 dark:text-gray-100">
+                {{ item.title }}
+                <span
+                  v-if="item.kind === 'tool' && notAssessableChip(item.slug)"
+                  class="mt-1 flex w-fit items-center gap-1 rounded-full bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-800 dark:bg-slate-700 dark:text-slate-100"
+                >
+                  <UIcon name="i-heroicons-no-symbol" class="size-4" />
+                  {{ notAssessableChip(item.slug) }}
+                </span>
+                <span
+                  v-else-if="item.kind === 'tool' && achievedLabel(item.slug)"
+                  class="mt-1 flex w-fit items-center gap-1 rounded-full bg-green-100 px-2 py-0.5 text-xs font-semibold text-green-800 dark:bg-green-900/40 dark:text-green-200"
+                >
+                  <UIcon name="i-heroicons-check-circle" class="size-4" />
+                  {{ achievedLabel(item.slug) }}
+                </span>
+                <span
+                  v-else-if="item.kind === 'tool' && coverageLabel(item.slug)"
+                  class="mt-1 flex w-fit items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900 dark:bg-amber-900/40 dark:text-amber-100"
+                >
+                  <UIcon name="i-heroicons-exclamation-circle" class="size-4" />
+                  {{ coverageLabel(item.slug) }}
+                </span>
+              </span>
               <span v-if="item.isAdvanced" class="shrink-0 rounded-full bg-gray-700 px-2 py-0.5 text-xs font-semibold uppercase text-white dark:bg-gray-600">
                 Advanced
               </span>
@@ -835,7 +1073,7 @@ function viewEvaluation() {
 
         <div class="sticky bottom-2 flex justify-end rounded-xl border border-gray-200 bg-white/95 p-3 shadow-lg backdrop-blur dark:border-gray-700 dark:bg-gray-900/95">
           <UButton color="primary" size="xl" :disabled="selectedToolItems === 0" @click="confirmPlan">
-            Confirm plan · {{ evaluationItemCount }} items
+            Continue to scoring · {{ evaluationItemCount }} items
             <UIcon name="i-heroicons-arrow-right" class="ml-2 h-4 w-4" />
           </UButton>
         </div>
@@ -844,14 +1082,14 @@ function viewEvaluation() {
       <section v-else class="space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-base font-semibold text-gray-900 dark:text-white">Observe selected competencies</h2>
+            <h2 class="text-base font-semibold text-gray-900 dark:text-white">Score the selected competencies</h2>
             <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
               {{ scoredInActiveRound }}/{{ evaluationItemCount }} scored in this round
             </p>
           </div>
           <UButton size="lg" variant="soft" color="neutral" @click="activeStep = 'plan'">
             <UIcon name="i-heroicons-pencil-square" class="mr-1 h-4 w-4" />
-            Edit plan
+            Change competencies
           </UButton>
         </div>
 
@@ -868,6 +1106,13 @@ function viewEvaluation() {
               @click="activeRoundIndex = index"
             >
               {{ round.label || `Round ${index + 1}` }}
+              <span
+                v-if="round.gaps.length"
+                class="rounded-full bg-amber-100 px-1.5 text-xs font-semibold text-amber-800 dark:bg-amber-900/50 dark:text-amber-200"
+                :aria-label="`${round.gaps.length} gaps`"
+              >
+                {{ round.gaps.length }} gap{{ round.gaps.length === 1 ? '' : 's' }}
+              </span>
             </button>
             <UButton size="md" variant="soft" color="primary" @click="addRound">
               <UIcon name="i-heroicons-plus" class="mr-1 h-4 w-4" />
@@ -914,11 +1159,14 @@ function viewEvaluation() {
               :score="getScore(activeRound, item.slug)"
               :is-scored="!!activeRound && hasScore(activeRound, item.slug)"
               :previous-assessment="previousAssessment(item.slug)"
-              :note="activeRound?.notes[item.slug]"
               :counselling="item.kind === 'counselling'"
               :context="itemContext(item.slug)"
-              @score="setScore(item.slug, $event)"
+              :note="activeRound?.notes[item.slug]"
+              :allow-not-assessable="item.kind === 'tool'"
+              :not-assessable="activeRound?.notAssessable[item.slug]"
               @note="setItemNote(item.slug, $event)"
+              @score="setScore(item.slug, $event)"
+              @not-assessable="setNotAssessable(item.slug, $event)"
             />
           </div>
         </section>
@@ -930,18 +1178,45 @@ function viewEvaluation() {
           :show-errors="showEchoErrors"
         />
 
-        <section class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
-          <label class="mb-2 block text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-            Session notes <span class="font-normal normal-case tracking-normal">(optional)</span>
-          </label>
-          <UTextarea v-model="sessionNotes" :rows="3" placeholder="Overall observations or follow-up actions…" class="w-full" />
+        <section id="session-gaps" class="space-y-3 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="min-w-0">
+              <h3 class="text-base font-semibold text-gray-900 dark:text-white">
+                Gaps identified in {{ activeRound?.label || `Round ${activeRoundIndex + 1}` }}
+              </h3>
+              <p class="mt-0.5 text-sm text-gray-600 dark:text-gray-300">
+                Record what the mentee needs to work on, from this round. Gaps are saved with the session and followed up in the journey.
+              </p>
+            </div>
+            <UButton color="warning" variant="soft" icon="i-heroicons-plus" @click="showGapForm = true">
+              Log a gap
+            </UButton>
+          </div>
+
+          <div v-if="existingRoundGaps.length || activeRound?.gaps.length" class="space-y-2">
+            <GapCard v-for="gap in existingRoundGaps" :key="gap._id" :gap="gap" readonly />
+            <div v-for="(gap, index) in activeRound?.gaps ?? []" :key="`draft-${index}`" class="space-y-1">
+              <GapCard :gap="gap" readonly />
+              <div class="flex justify-end">
+                <UButton variant="link" color="error" icon="i-heroicons-trash" class="px-0" @click="removeDraftGap(index)">
+                  Remove
+                </UButton>
+              </div>
+            </div>
+          </div>
+          <p v-else class="text-sm text-gray-500 dark:text-gray-400">No gaps logged for this round yet.</p>
+
+          <div v-if="sessionNotes.trim()" class="rounded-lg bg-gray-50 px-3 py-2 dark:bg-gray-800">
+            <p class="text-sm font-semibold text-gray-700 dark:text-gray-200">Notes recorded with this session</p>
+            <p class="mt-0.5 whitespace-pre-line text-sm text-gray-600 dark:text-gray-300">{{ sessionNotes }}</p>
+          </div>
         </section>
 
         <div class="sticky bottom-2 rounded-xl border border-gray-200 bg-white/95 p-3 shadow-lg backdrop-blur dark:border-gray-700 dark:bg-gray-900/95">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <UButton variant="soft" color="neutral" size="xl" @click="activeStep = 'plan'">
               <UIcon name="i-heroicons-arrow-left" class="mr-1 h-4 w-4" />
-              Back to plan
+              Back to competencies
             </UButton>
             <UButton color="success" size="xl" :disabled="!isValid" :loading="saving" @click="viewEvaluation">
               Review session
@@ -963,6 +1238,16 @@ function viewEvaluation() {
         </div>
       </section>
     </main>
+
+    <GapForm
+      v-model:open="showGapForm"
+      draft
+      :evaluation-group-id="evaluationGroupId"
+      :mentee-id="menteeId"
+      :evaluator-id="userStore.currentUser?.id ?? ''"
+      :tool-slug="toolSlug"
+      @drafted="addDraftGap"
+    />
 
     <UModal v-model:open="showPlanConfirm" title="Remove recorded item scores?">
       <template #body>
