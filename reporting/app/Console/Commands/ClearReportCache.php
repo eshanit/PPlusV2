@@ -41,6 +41,7 @@ class ClearReportCache extends Command
             'report:dashboard:recent_completions',
             'report:dashboard:active_journeys',
             'report:dashboard:gap_summary',
+            'report:dashboard:not_assessable',
             'report:journey_status',
             'report:gap_overview',
             'report:low_score_watchlist',

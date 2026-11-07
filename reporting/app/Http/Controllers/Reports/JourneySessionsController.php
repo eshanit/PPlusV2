@@ -107,6 +107,8 @@ class JourneySessionsController extends Controller
             ],
             'sessions' => $sessions,
             'dayProgress' => $dayProgress,
+            // Group ids are `${menteeId}::${toolSlug}`.
+            'echoVisits' => str_ends_with($groupId, '::echo') ? $this->queryService->getEchoVisits(['group_id' => $groupId]) : [],
         ]);
     }
 }

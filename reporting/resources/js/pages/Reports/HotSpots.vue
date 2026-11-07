@@ -109,14 +109,14 @@ const toolScoreColor = (score) => {
         <div class="flex flex-col gap-1">
             <h1 class="text-2xl font-semibold tracking-normal">Competency Hot Spots</h1>
             <p class="text-sm text-muted-foreground">
-                Program-wide item rankings — which competencies are consistently scoring lowest across all tools and mentees.
+                Program-wide item rankings — which competencies mentees currently score lowest on, across all tools.
             </p>
         </div>
         <InsightsPanel
-            summary="Ranks individual competencies by their average score across the selected population."
+            summary="Ranks individual competencies by the average of mentees' latest scores across the selected population."
             :points="[
                 'Lower-ranked items are potential shared training needs across mentees, rather than a list of individual mentee risk.',
-                'The chart uses scored responses; N/A responses are not numeric scores. Check the item counts and score spread before comparing averages.',
+                'Each mentee counts once per competency, at their latest score: the same rule that decides competency. N/A never replaces an earlier score. Check the item counts before comparing averages.',
                 'Scores below 3 suggest substantial learning needs; 4 or 5 is the competency scoring threshold for an item.',
                 'Use tool, facility, and district filters to identify whether a hotspot is widespread or concentrated in a specific setting.',
             ]"
@@ -166,7 +166,7 @@ const toolScoreColor = (score) => {
                 <MetricCard
                     label="Overall avg score"
                     :value="summary.avgScore != null ? summary.avgScore.toFixed(2) : '—'"
-                    helper="Across all scored items"
+                    helper="Latest score per mentee, across items"
                 />
                 <MetricCard
                     label="Items below 3.0"
@@ -254,7 +254,7 @@ const toolScoreColor = (score) => {
                 <div class="border-b px-4 py-3">
                     <h2 class="text-base font-semibold">All Items — Lowest to Highest</h2>
                     <p class="text-xs text-muted-foreground">
-                        Every scored competency item ranked by average score.
+                        Every scored competency item ranked by the average of mentees' latest scores.
                         <span class="ml-1 inline-flex items-center gap-1 text-orange-600">
                             <AlertTriangle class="size-3" /> = high-risk item
                         </span>

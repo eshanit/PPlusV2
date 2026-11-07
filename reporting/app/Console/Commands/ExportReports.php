@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Http\Controllers\Reports\NotAssessableController;
 use App\Models\JourneySummary;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -207,6 +208,8 @@ class ExportReports extends Command
             'Competency Item',
             'Category',
             'Mentee Score',
+            'Not Assessable Reason',
+            'Not Assessable Note',
             'Observation Round',
             'Is Advanced',
             'Is Critical',
@@ -247,6 +250,8 @@ class ExportReports extends Command
                 'ei.title as item_title',
                 'tc.name as category',
                 'sis.mentee_score',
+                'sis.not_assessable_reason',
+                'sis.not_assessable_note',
                 'sis.round_index',
                 'ei.is_advanced',
                 'ei.is_critical',
@@ -283,7 +288,10 @@ class ExportReports extends Command
             $score->item_number,
             $score->item_title,
             $score->category,
-            $score->mentee_score === null ? 'N/A' : (int) $score->mentee_score,
+            // A not-assessable mark has no score but is not N/A: it is left out of competency until scored.
+            $score->mentee_score !== null ? (int) $score->mentee_score : ($score->not_assessable_reason ? 'Not assessable' : 'N/A'),
+            $score->not_assessable_reason ? (NotAssessableController::REASONS[$score->not_assessable_reason] ?? $score->not_assessable_reason) : null,
+            $score->not_assessable_note,
             $score->round_index,
             $score->is_advanced ? 'Yes' : 'No',
             $score->is_critical ? 'Yes' : 'No',
@@ -335,7 +343,7 @@ class ExportReports extends Command
      */
     private function writeWorksheetXml($worksheet, string|int $xml): void
     {
-        $contents = is_int($xml) ? '</sheetData><autoFilter ref="A1:R'.$xml.'"/></worksheet>' : $xml;
+        $contents = is_int($xml) ? '</sheetData><autoFilter ref="A1:'.$this->columnName(count($this->menteeScoreHeaders())).$xml.'"/></worksheet>' : $xml;
 
         if (fwrite($worksheet, $contents) === false) {
             throw new RuntimeException('Could not write the mentee scores worksheet.');
@@ -496,6 +504,9 @@ class ExportReports extends Command
                 'ge.resolution_note',
                 'ge.resolved_at',
                 'ge.identified_at',
+                'ge.status',
+                'ge.target_date',
+                'ge.status_history',
             ])
             ->orderByDesc('ge.identified_at')
             ->get()
@@ -512,21 +523,44 @@ class ExportReports extends Command
                 'resolution_note' => $r->resolution_note,
                 'resolved_at' => $r->resolved_at,
                 'identified_at' => $r->identified_at,
+                // Same status and overdue rules as the gap list.
+                'status' => $r->resolved_at !== null ? 'Resolved' : ($r->status === 'in_progress' ? 'Being addressed' : 'Open'),
+                'target_date' => $r->target_date,
+                'overdue' => $r->resolved_at === null && $r->target_date !== null && $r->target_date < now()->toDateString() ? 'Yes' : 'No',
+                'history' => $this->gapHistoryText($r->status_history),
             ]);
 
         $headers = [
             'Mentee First Name', 'Mentee Last Name', 'Tool',
             'Domains', 'Description', 'Covered in Mentorship', 'Covering Later',
             'Supervision Level', 'Timeline', 'Resolution Note', 'Resolved At', 'Identified At',
+            'Status', 'Address By', 'Overdue', 'History',
         ];
 
         $keys = [
             'mentee_firstname', 'mentee_lastname', 'tool',
             'domains', 'description', 'covered_in_mentorship', 'covering_later',
             'supervision_level', 'timeline', 'resolution_note', 'resolved_at', 'identified_at',
+            'status', 'target_date', 'overdue', 'history',
         ];
 
         return $this->toCsv($headers, $rows->toArray(), $keys);
+    }
+
+    /** A gap's status changes as one line each, oldest first, e.g. "2026-09-22 Being addressed by Evaluator User (address by 2026-10-22): note". */
+    private function gapHistoryText(?string $json): string
+    {
+        $labels = ['open' => 'Open', 'in_progress' => 'Being addressed', 'resolved' => 'Resolved'];
+        $date = fn ($ms): string => is_numeric($ms) ? date('Y-m-d', intdiv((int) $ms, 1000)) : '?';
+
+        return collect(json_decode($json ?? '[]', true) ?: [])
+            ->filter(fn ($c): bool => is_array($c) && isset($c['status']))
+            ->sortBy(fn (array $c): int => (int) ($c['changedAt'] ?? $c['date'] ?? 0))
+            ->map(fn (array $c): string => $date($c['date'] ?? null).' '.($labels[$c['status']] ?? $c['status'])
+                .(isset($c['byName']) ? " by {$c['byName']}" : '')
+                .(isset($c['targetDate']) ? ' (address by '.$date($c['targetDate']).')' : '')
+                .(isset($c['note']) && $c['note'] !== '' ? ": {$c['note']}" : ''))
+            ->implode("\n");
     }
 
     private function exportEvaluator(): string

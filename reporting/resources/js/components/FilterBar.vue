@@ -12,7 +12,11 @@ const props = defineProps({
     url: { type: String, default: () => window.location.pathname },
 });
 
-const local = ref({ ...props.filters });
+// Unset filters start as '' so each select shows its "All …" option instead of a blank.
+const local = ref({
+    ...Object.fromEntries(props.selects.map((s) => [s.key, ''])),
+    ...Object.fromEntries(Object.entries(props.filters).filter(([, v]) => v != null)),
+});
 
 watch(
     local,

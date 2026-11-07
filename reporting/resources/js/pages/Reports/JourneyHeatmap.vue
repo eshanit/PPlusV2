@@ -2,6 +2,10 @@
 import Badge from '../../components/ui/Badge.vue';
 import Card from '../../components/ui/Card.vue';
 import InsightsPanel from '../../components/InsightsPanel.vue';
+import EchoActivityCard from '../../components/EchoActivityCard.vue';
+import ScoreKey from '../../components/ScoreKey.vue';
+import { NOT_ASSESSABLE_LABELS } from '../../notAssessable';
+import { scoreMeaning } from '../../scoreMeanings';
 import AppLayout from '../../layouts/AppLayout.vue';
 import { Head, Link } from '@inertiajs/vue3';
 import { AlertTriangle, ArrowLeft, ArrowUpRight, Award, ChevronRight, Download, Eye, Info, MapPin, Printer, TrendingDown, TrendingUp } from 'lucide-vue-next';
@@ -15,6 +19,7 @@ const props = defineProps({
     rows: { type: Array, default: () => [] },
     openGapDomainCounts: { type: Object, default: () => ({}) },
     latestSupervisionLevel: { type: String, default: null },
+    echoVisits: { type: Array, default: () => [] },
 });
 
 // Print setup lives on this page only (removed on unmount) so it never
@@ -72,32 +77,22 @@ function resetToggles() {
 
 const round2 = (n) => Math.round(n * 100) / 100;
 
-// A session's own average across every item in this tool (mirrors
-// v_session_averages), used to build the day-level comparisons below.
-function sessionAvg(sessionId) {
-    const idx = props.sessions.findIndex((s) => s.id === sessionId);
-    if (idx === -1) return null;
-    const scores = props.rows
-        .map((row) => row.cells[idx])
-        .filter((cell) => cell.present && cell.score !== null)
-        .map((cell) => cell.score);
-    return scores.length > 0 ? round2(scores.reduce((a, b) => a + b, 0) / scores.length) : null;
-}
-
-// A row's average across only the currently-enabled sessions.
-function rowAvg(row) {
-    const scores = row.cells
-        .filter((cell, idx) => enabledSessionIds.value.has(props.sessions[idx]?.id) && cell.present && cell.score !== null)
-        .map((cell) => cell.score);
-    return scores.length > 0 ? round2(scores.reduce((a, b) => a + b, 0) / scores.length) : null;
+// A row's latest entry across the currently-enabled sessions, by the competency
+// rule: a score or a not-assessable mark replaces what came before, N/A doesn't.
+// Returns { score } or { notAssessable }, or null when nothing has been entered.
+function rowLatest(row) {
+    let latest = null;
+    row.cells.forEach((cell, idx) => {
+        if (!enabledSessionIds.value.has(props.sessions[idx]?.id) || !cell.present) return;
+        if (cell.notAssessable) latest = { notAssessable: cell.notAssessable };
+        else if (cell.score !== null) latest = { score: cell.score };
+    });
+    return latest;
 }
 
 // Sessions are already ordered so same-day rounds are contiguous — group them
 // into day columns, then recompute each day's stats from only the enabled
-// sessions: the within-day delta is first-enabled-round vs last-enabled-round
-// for that day, and the day-over-day delta compares against the nearest
-// earlier day that still has at least one enabled session (so disabling every
-// other round reduces this to exactly "round N of day X vs round M of day Y").
+// sessions, so switching sessions off changes what each delta compares.
 const dayColumns = computed(() => {
     const groups = [];
     for (const s of props.sessions) {
@@ -109,21 +104,42 @@ const dayColumns = computed(() => {
         }
     }
 
-    let prevAvg = null;
+    // Sessions evaluate different items, so deltas compare item by item, never
+    // session averages. Day over day: each item's latest score that day against
+    // its latest score on an earlier enabled day. Within a day: the last enabled
+    // round against the first, on items scored in both.
+    const scoreIn = (row, sessionId) => {
+        const cell = row.cells[props.sessions.findIndex((s) => s.id === sessionId)];
+        return cell?.present && cell.score !== null ? cell.score : null;
+    };
+    const latestIn = (row, sessions) =>
+        sessions.reduce((latest, s) => scoreIn(row, s.id) ?? latest, null);
+    const meanChange = (pairs) =>
+        pairs.length > 0 ? round2(pairs.reduce((sum, [before, after]) => sum + (after - before), 0) / pairs.length) : null;
+
+    const earlier = [];
     let prevDate = null;
     for (const g of groups) {
         const enabled = g.sessions.filter((s) => enabledSessionIds.value.has(s.id));
-        const avgs = enabled.map((s) => sessionAvg(s.id)).filter((a) => a !== null);
-        const firstAvg = avgs[0] ?? null;
-        const lastAvg = avgs[avgs.length - 1] ?? null;
+
+        const dayPairs = props.rows
+            .map((row) => [latestIn(row, earlier), latestIn(row, enabled)])
+            .filter(([before, after]) => before !== null && after !== null);
+        const roundPairs = enabled.length > 1
+            ? props.rows
+                .map((row) => [scoreIn(row, enabled[0].id), scoreIn(row, enabled[enabled.length - 1].id)])
+                .filter(([before, after]) => before !== null && after !== null)
+            : [];
 
         g.enabledCount = enabled.length;
-        g.intraDayDelta = enabled.length > 1 && firstAvg !== null && lastAvg !== null ? round2(lastAvg - firstAvg) : null;
-        g.dayOverDayDelta = firstAvg !== null && prevAvg !== null ? round2(firstAvg - prevAvg) : null;
+        g.intraDayDelta = meanChange(roundPairs);
+        g.intraDayItems = roundPairs.length;
+        g.dayOverDayDelta = meanChange(dayPairs);
+        g.dayOverDayItems = dayPairs.length;
         g.prevDate = prevDate;
 
-        if (lastAvg !== null) {
-            prevAvg = lastAvg;
+        if (enabled.length > 0) {
+            earlier.push(...enabled);
             prevDate = g.date;
         }
     }
@@ -442,42 +458,16 @@ function cellLabel(cell) {
     return String(cell.score);
 }
 
-// Exact wording from the PEN-Plus Mentorship Tool's scoring rubric (mentee
-// row) — shown as cell tooltips so mentors get the full definition, not just
-// the 1-5 shorthand.
-const SCORE_RUBRIC = {
-    1: 'Does not demonstrate competency',
-    2: 'Demonstrates basic competency',
-    3: 'Demonstrates satisfactory competency',
-    4: 'Demonstrates advanced competency',
-    5: 'Demonstrates exceptional competency',
-};
 
-// Keep in step with NOT_ASSESSABLE_REASONS in the monitoring app.
-const NOT_ASSESSABLE_LABELS = {
-    medicine_unavailable: 'Medicine not available',
-    lab_test_unavailable: 'Laboratory test not available',
-    equipment_unavailable: 'Equipment or imaging not available',
-    referral_unavailable: 'Referral service not available',
-    service_not_offered: 'Service not offered at this facility',
-    patient_group_not_seen: 'Patient group not seen at this facility',
-    not_locally_relevant: 'Not relevant in the local context',
-    outside_scope_of_practice: "Outside the mentee's scope of practice",
-    other: 'Other',
-};
-
-// A regression reason takes priority over the rubric text when both apply.
+// The score's Mentee and Mentor meanings, after the regression reason if there is one.
 function cellTooltip(row, idx) {
-    const sessionId = props.sessions[idx]?.id;
-    const regression = row.regressions.get(sessionId);
-    if (regression) return regression;
-
     const cell = row.cells[idx];
     if (!cell.present) return 'Not evaluated in this session';
     if (cell.notAssessable) return `Not assessable here: ${NOT_ASSESSABLE_LABELS[cell.notAssessable] ?? cell.notAssessable}`;
     if (cell.score === null) return 'N/A — not observed this visit';
 
-    return SCORE_RUBRIC[cell.score] ?? null;
+    const regression = row.regressions.get(props.sessions[idx]?.id);
+    return [regression, scoreMeaning(cell.score)].filter(Boolean).join(' — ');
 }
 
 function avgScoreClass(score) {
@@ -761,10 +751,12 @@ function avgScoreClass(score) {
                 </div>
             </Card>
 
+            <EchoActivityCard v-if="echoVisits.length" :visits="echoVisits" />
+
             <!-- Comparison controls -->
             <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground print:hidden">
                 <p>
-                    Toggle sessions off to compare specific rounds — averages and day deltas below only include the
+                    Toggle sessions off to compare specific rounds — the latest scores and day changes below only include the
                     <span class="font-medium text-foreground">{{ enabledSessionIds.size }} of {{ sessions.length }}</span>
                     sessions still switched on.
                 </p>
@@ -777,18 +769,20 @@ function avgScoreClass(score) {
                 </button>
             </div>
 
+            <ScoreKey />
+
             <!-- Legend -->
             <div class="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                 <span class="font-medium">Legend:</span>
-                <span class="flex items-center gap-1" :title="`4 = ${SCORE_RUBRIC[4]} · 5 = ${SCORE_RUBRIC[5]}`">
+                <span class="flex items-center gap-1" :title="`4 = ${scoreMeaning(4)} | 5 = ${scoreMeaning(5)}`">
                     <span class="inline-block size-4 rounded bg-emerald-100" />
                     Score 4–5 (competent)
                 </span>
-                <span class="flex items-center gap-1" :title="SCORE_RUBRIC[3]">
+                <span class="flex items-center gap-1" :title="`3 = ${scoreMeaning(3)}`">
                     <span class="inline-block size-4 rounded bg-amber-100" />
                     Score 3 (developing)
                 </span>
-                <span class="flex items-center gap-1" :title="`1 = ${SCORE_RUBRIC[1]} · 2 = ${SCORE_RUBRIC[2]}`">
+                <span class="flex items-center gap-1" :title="`1 = ${scoreMeaning(1)} | 2 = ${scoreMeaning(2)}`">
                     <span class="inline-block size-4 rounded bg-red-100" />
                     Score 1–2 (gap)
                 </span>
@@ -827,7 +821,7 @@ function avgScoreClass(score) {
                     <table class="w-full text-left text-xs">
                         <!-- Day + session header rows -->
                         <thead class="border-b">
-                            <!-- Day column groups, with day-over-day delta vs. the previous day's last round -->
+                            <!-- Day column groups, with item-by-item deltas against earlier latest scores -->
                             <tr class="border-b border-dashed">
                                 <th class="sticky left-0 z-10 bg-card"></th>
                                 <th
@@ -843,7 +837,7 @@ function avgScoreClass(score) {
                                         v-else-if="group.dayOverDayDelta != null"
                                         class="inline-flex items-center gap-0.5 font-medium"
                                         :class="group.dayOverDayDelta >= 0 ? 'text-emerald-600' : 'text-red-600'"
-                                        :title="`vs last round on ${group.prevDate}`"
+                                        :title="`Average change on ${group.dayOverDayItems} competenc${group.dayOverDayItems === 1 ? 'y' : 'ies'} re-scored this day, against each one's latest earlier score`"
                                     >
                                         <component :is="group.dayOverDayDelta >= 0 ? TrendingUp : TrendingDown" class="size-3" />
                                         {{ group.dayOverDayDelta >= 0 ? '+' : '' }}{{ group.dayOverDayDelta }}
@@ -851,6 +845,7 @@ function avgScoreClass(score) {
                                     <div
                                         v-if="group.sessions.length > 1 && group.intraDayDelta != null"
                                         class="text-[9px] opacity-70"
+                                        :title="`Last round against the first, on ${group.intraDayItems} competenc${group.intraDayItems === 1 ? 'y' : 'ies'} scored in both`"
                                     >
                                         within day: {{ group.intraDayDelta >= 0 ? '+' : '' }}{{ group.intraDayDelta }}
                                     </div>
@@ -881,7 +876,7 @@ function avgScoreClass(score) {
                                     <div class="text-xs font-semibold" :class="{ 'opacity-40': !enabledSessionIds.has(s.id) }">S{{ s.number }}</div>
                                     <div v-if="s.dayRoundCount > 1" class="text-[10px] font-normal opacity-70">Round {{ s.dayRoundNumber }}</div>
                                 </th>
-                                <th class="px-3 py-3 text-right text-xs font-medium text-muted-foreground">Avg</th>
+                                <th class="px-3 py-3 text-right text-xs font-medium text-muted-foreground" title="Latest score in the sessions switched on: the score that counts for competency">Latest</th>
                             </tr>
                         </thead>
 
@@ -945,10 +940,15 @@ function avgScoreClass(score) {
                                         </span>
                                     </td>
 
-                                    <!-- Row average (of currently-enabled sessions only) -->
+                                    <!-- Latest entry (of currently-enabled sessions only) -->
                                     <td class="px-3 py-2 text-right tabular-nums">
-                                        <span :class="avgScoreClass(rowAvg(row))">
-                                            {{ rowAvg(row) != null ? rowAvg(row).toFixed(1) : '—' }}
+                                        <span
+                                            v-if="rowLatest(row)?.notAssessable"
+                                            class="text-muted-foreground"
+                                            :title="`Not assessable here: ${NOT_ASSESSABLE_LABELS[rowLatest(row).notAssessable] ?? rowLatest(row).notAssessable}`"
+                                        >⊘</span>
+                                        <span v-else :class="avgScoreClass(rowLatest(row)?.score)">
+                                            {{ rowLatest(row)?.score ?? '—' }}
                                         </span>
                                     </td>
                                 </tr>

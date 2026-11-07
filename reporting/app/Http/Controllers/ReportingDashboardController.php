@@ -28,6 +28,7 @@ class ReportingDashboardController extends Controller
             'recentCompletions' => $this->recentCompletions(),
             'activeJourneys' => $this->activeJourneys(),
             'gapSummary' => $this->gapSummary(),
+            'notAssessable' => $this->notAssessableSummary(),
         ]);
     }
 
@@ -87,6 +88,7 @@ class ReportingDashboardController extends Controller
                 'coveringLater' => 0,
                 'supervisionLevels' => [],
             ],
+            'notAssessable' => ['items' => 0, 'journeys' => 0, 'facilities' => 0],
         ];
     }
 
@@ -308,6 +310,27 @@ class ReportingDashboardController extends Controller
                 'coveredNow' => $coveredNow,
                 'coveringLater' => $coveringLater,
                 'supervisionLevels' => $supervisionLevels,
+            ];
+        });
+    }
+
+    /**
+     * Competencies marked not assessable at the mentee's facility and still in
+     * force (the item's latest entry is the mark), as on the Not Assessable report.
+     *
+     * @return array{items: int, journeys: int, facilities: int}
+     */
+    private function notAssessableSummary(): array
+    {
+        return $this->cached('not_assessable', function () {
+            $marks = DB::table('v_item_coverage as c')
+                ->whereRaw(...$this->scope->scope('c'))
+                ->where('c.coverage_status', 'not_assessable');
+
+            return [
+                'items' => (clone $marks)->count(),
+                'journeys' => (clone $marks)->distinct()->count('c.evaluation_group_id'),
+                'facilities' => (clone $marks)->distinct()->count('c.facility_id'),
             ];
         });
     }

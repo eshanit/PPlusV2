@@ -8,6 +8,7 @@ import AppLayout from '../layouts/AppLayout.vue';
 import { Head, Link } from '@inertiajs/vue3';
 import {
     Activity,
+    Ban,
     CheckCircle2,
     CircleDot,
     ClipboardList,
@@ -29,6 +30,7 @@ const props = defineProps({
     recentCompletions: { type: Array, default: () => [] },
     activeJourneys: { type: Array, default: () => [] },
     gapSummary: { type: Object, required: true },
+    notAssessable: { type: Object, default: () => ({ items: 0, journeys: 0, facilities: 0 }) },
 });
 
 const PREVIEW_LIMIT = 5;
@@ -80,7 +82,7 @@ function trimNumber(value) {
                 label="Basic competence"
                 :value="percent(summary.basicCompletionRate)"
                 :helper="`${whole(summary.basicComplete)} journeys complete`"
-                href="/journey-status?status=basic_competent"
+                href="/journey-status?status=competent"
             >
                 <template #icon><CheckCircle2 class="size-5" /></template>
             </MetricCard>
@@ -156,7 +158,7 @@ function trimNumber(value) {
                                 </td>
                                 <td class="px-4 py-3">
                                     <TableLink
-                                        :href="`/journey-status?tool_id=${tool.id}&status=basic_competent`"
+                                        :href="`/journey-status?tool_id=${tool.id}&status=competent`"
                                         tooltip="View completed journeys for this tool"
                                     >
                                         <span class="tabular-nums font-semibold">{{ whole(tool.basicComplete) }}</span>
@@ -229,6 +231,26 @@ function trimNumber(value) {
                     </div>
                 </Card>
 
+                <!-- Not assessable: competencies left out of competency at a facility -->
+                <Link href="/not-assessable" class="group block">
+                    <Card class="p-4 transition-colors group-hover:border-primary/30 group-hover:bg-muted/30">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h2 class="text-base font-semibold tracking-normal">Not assessable</h2>
+                                <p class="text-sm text-muted-foreground">Missing medicines, tests or services</p>
+                            </div>
+                            <Ban class="size-5 text-primary" />
+                        </div>
+                        <p class="mt-3 text-sm">
+                            <span class="text-xl font-semibold">{{ whole(notAssessable.items) }}</span>
+                            competenc{{ notAssessable.items === 1 ? 'y' : 'ies' }} can't be assessed,
+                            in {{ whole(notAssessable.journeys) }} journey{{ notAssessable.journeys === 1 ? '' : 's' }}
+                            at {{ whole(notAssessable.facilities) }} facilit{{ notAssessable.facilities === 1 ? 'y' : 'ies' }}.
+                        </p>
+                        <p class="mt-1 text-xs text-muted-foreground">Left out of competency until scored.</p>
+                    </Card>
+                </Link>
+
                 <!-- Facilities -->
                 <Card>
                     <div class="border-b p-4">
@@ -296,9 +318,10 @@ function trimNumber(value) {
                         </div>
                     </Link>
                 </div>
-                <div v-if="recentCompletions.length > PREVIEW_LIMIT" class="border-t px-4 py-3 text-center">
-                    <Link href="/journey-status?status=basic_competent" class="text-sm font-medium text-teal-600 hover:text-teal-700">
-                        View all {{ recentCompletions.length }} completions →
+                <!-- The list is capped, so the link shows the summary's full count. -->
+                <div v-if="summary.basicComplete > visibleCompletions.length" class="border-t px-4 py-3 text-center">
+                    <Link href="/journey-status?status=competent" class="text-sm font-medium text-teal-600 hover:text-teal-700">
+                        View all {{ whole(summary.basicComplete) }} completions →
                     </Link>
                 </div>
             </Card>
@@ -340,9 +363,9 @@ function trimNumber(value) {
                         </div>
                     </Link>
                 </div>
-                <div v-if="activeJourneys.length > PREVIEW_LIMIT" class="border-t px-4 py-3 text-center">
+                <div v-if="summary.activeJourneys > visibleJourneys.length" class="border-t px-4 py-3 text-center">
                     <Link href="/journey-status?status=in_progress" class="text-sm font-medium text-teal-600 hover:text-teal-700">
-                        View all {{ activeJourneys.length }} active journeys →
+                        View all {{ whole(summary.activeJourneys) }} active journeys →
                     </Link>
                 </div>
             </Card>

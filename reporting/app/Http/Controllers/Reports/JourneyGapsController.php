@@ -38,6 +38,8 @@ class JourneyGapsController extends Controller
                 'supervision_level',
                 'resolution_note',
                 'resolved_at',
+                'status',
+                'target_date',
             ])
             ->map(fn (object $g): array => [
                 'id' => $g->id,
@@ -51,6 +53,9 @@ class JourneyGapsController extends Controller
                 'resolutionNote' => $g->resolution_note,
                 'resolvedAt' => $g->resolved_at,
                 'isResolved' => $g->resolved_at !== null,
+                // Same status and overdue rules as the gap list.
+                'status' => $g->resolved_at !== null ? 'resolved' : ($g->status === 'in_progress' ? 'in_progress' : 'open'),
+                'isOverdue' => $g->resolved_at === null && $g->target_date !== null && $g->target_date < now()->toDateString(),
             ])
             ->all();
 

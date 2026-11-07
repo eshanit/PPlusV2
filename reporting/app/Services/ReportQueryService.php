@@ -73,6 +73,60 @@ class ReportQueryService
         ];
     }
 
+    /**
+     * Echocardiogram activity counts, one row per visit, oldest first. The counts
+     * are one total per visit, recorded alongside the echo tool's competency
+     * scores; they never affect competency. Filters: group_id, mentee_id,
+     * district_id, facility_id.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<int, array{sessionId: string, groupId: string, menteeId: string, mentee: string, facility: ?string, district: ?string, sessionNumber: int, date: string, performed: ?int, correct: ?int, accuracy: ?float}>
+     */
+    public function getEchoVisits(array $filters = []): array
+    {
+        return DB::table('v_sessions_numbered as sn')
+            ->join('evaluation_sessions as es', 'es.id', '=', 'sn.id')
+            ->join('tools as t', 't.id', '=', 'sn.tool_id')
+            ->join('users as m', 'm.id', '=', 'sn.mentee_id')
+            ->leftJoin('facilities as f', 'f.id', '=', 'sn.facility_id')
+            ->leftJoin('districts as d', 'd.id', '=', 'sn.district_id')
+            ->where('t.slug', 'echo')
+            ->whereRaw(...$this->scope->scope('sn'))
+            ->when($filters['group_id'] ?? null, fn ($q, $v) => $q->where('sn.evaluation_group_id', $v))
+            ->when($filters['mentee_id'] ?? null, fn ($q, $v) => $q->where('sn.mentee_id', $v))
+            ->when($filters['district_id'] ?? null, fn ($q, $v) => $q->where('sn.district_id', $v))
+            ->when($filters['facility_id'] ?? null, fn ($q, $v) => $q->where('sn.facility_id', $v))
+            ->orderBy('sn.evaluation_group_id')
+            ->orderBy('sn.session_number')
+            ->get([
+                'sn.id', 'sn.evaluation_group_id', 'sn.mentee_id', 'sn.session_number', 'sn.eval_date',
+                'es.echocardiograms_performed', 'es.echocardiograms_correct_diagnosis',
+                'm.firstname', 'm.lastname', 'f.name as facility', 'd.name as district',
+            ])
+            ->map(fn (object $v): array => [
+                'sessionId' => $v->id,
+                'groupId' => $v->evaluation_group_id,
+                'menteeId' => $v->mentee_id,
+                'mentee' => trim("{$v->firstname} {$v->lastname}"),
+                'facility' => $v->facility,
+                'district' => $v->district,
+                'sessionNumber' => (int) $v->session_number,
+                'date' => $v->eval_date,
+                'performed' => $v->echocardiograms_performed === null ? null : (int) $v->echocardiograms_performed,
+                'correct' => $v->echocardiograms_correct_diagnosis === null ? null : (int) $v->echocardiograms_correct_diagnosis,
+                'accuracy' => self::echoAccuracy($v->echocardiograms_correct_diagnosis, $v->echocardiograms_performed),
+            ])
+            ->all();
+    }
+
+    /** Correct diagnoses as a percentage of echocardiograms performed, or null when none were performed. */
+    public static function echoAccuracy(int|string|null $correct, int|string|null $performed): ?float
+    {
+        return $performed !== null && (int) $performed > 0 && $correct !== null
+            ? round((int) $correct / (int) $performed * 100, 1)
+            : null;
+    }
+
     public function getDayProgress(string $groupId): array
     {
         return DB::table('v_day_progress')
@@ -183,13 +237,13 @@ class ReportQueryService
 
     public function getScoreDistributionByTool(): array
     {
-        return DB::table('v_session_item_scores as sis')
-            ->join('evaluation_sessions as es', 'es.id', '=', 'sis.session_id')
+        // Each journey's latest score per item (the competency rule), so a
+        // mentee counts once per competency, at their current score.
+        return DB::table('v_latest_item_scores as sis')
             ->join('evaluation_items as ei', 'ei.id', '=', 'sis.item_id')
             ->join('tools as t', 't.id', '=', 'ei.tool_id')
             ->where('t.slug', '!=', 'counselling')
-            ->whereNotNull('sis.mentee_score')
-            ->whereRaw(...$this->scope->scope('es'))
+            ->whereRaw(...$this->scope->scope('sis'))
             ->select([
                 't.id as tool_id',
                 't.label as tool_label',

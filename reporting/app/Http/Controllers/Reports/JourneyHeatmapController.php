@@ -142,6 +142,8 @@ class JourneyHeatmapController extends Controller
             ])->all(),
             'rows' => $rows,
             'dayProgress' => $this->queries->getDayProgress($groupId),
+            // Group ids are `${menteeId}::${toolSlug}`.
+            'echoVisits' => str_ends_with($groupId, '::echo') ? $this->queries->getEchoVisits(['group_id' => $groupId]) : [],
             'openGapDomainCounts' => $openGapDomainCounts,
             'latestSupervisionLevel' => $latestSupervisionLevel,
         ]);

@@ -98,7 +98,7 @@ function scoreBreakdownText(item) {
     // district/facility) a percentage alone can make one outlier session
     // read like a widespread pattern.
     return scoreBreakdown(item)
-        .map((s) => `${s.pct}% (${s.count}) scored ${s.score}`)
+        .map((s) => `${s.pct}% (${s.count}) at ${s.score}`)
         .join(' · ');
 }
 
@@ -108,7 +108,7 @@ function scoreBreakdownText(item) {
 // handful of attempts so a single N/A on a rarely-scored item doesn't count.
 const coverageOutliers = computed(() => {
     const withAttempts = props.items
-        .map((i) => ({ ...i, totalAttempts: i.timesScored + i.countNa }))
+        .map((i) => ({ ...i, totalAttempts: i.attempts }))
         .filter((i) => i.totalAttempts >= 5);
 
     const totalNa = withAttempts.reduce((s, i) => s + i.countNa, 0);
@@ -213,8 +213,9 @@ const metric = (value, suffix = '') =>
         <InsightsPanel
             summary="Summarizes the selected tool's scores, basic-item competency attainment, and strongest or weakest competencies."
             :points="[
-                'The overall average combines scored items across sessions; repeated sessions contribute repeated observations.',
-                'Basic items at competency measures the share of scored non-advanced items at 4 or 5. Advanced items are shown separately and do not determine basic competence.',
+                'Scores are each mentee\'s latest score on each competency, the same rule that decides competency: a 4 or 5 counts as achieved, however low the earlier scores were.',
+                'Basic items at competency is the share of those latest scores on non-advanced items that are 4 or 5. Advanced items are shown separately and do not determine basic competence.',
+                'N/A counts every session in which the competency could not be observed.',
                 'The dynamic insights below identify relative strengths and priorities from the selected data; they are descriptive, not causal.',
                 'Use the filters and item details to distinguish broad tool-level patterns from a small number of journeys.',
             ]"
@@ -263,21 +264,21 @@ const metric = (value, suffix = '') =>
                 <MetricCard
                     label="Overall avg score"
                     :value="summary?.avgScore != null ? summary.avgScore.toFixed(2) : '—'"
-                    helper="Across all items and sessions"
+                    helper="Latest score per mentee, across items"
                 />
                 <MetricCard
                     label="Basic items at competency"
                     :value="summary?.pctAtCompetency != null ? `${summary.pctAtCompetency}%` : '—'"
                     :helper="
                         summary?.advancedScoredCount
-                            ? `${summary?.scoredItems ?? 0} of ${summary?.totalItems ?? 0} items scored · Advanced: ${summary.pctAdvancedAtCompetency}%`
-                            : `${summary?.scoredItems ?? 0} of ${summary?.totalItems ?? 0} items scored`
+                            ? `Latest score 4–5 · ${summary?.scoredItems ?? 0} of ${summary?.totalItems ?? 0} items scored · Advanced: ${summary.pctAdvancedAtCompetency}%`
+                            : `Latest score 4–5 · ${summary?.scoredItems ?? 0} of ${summary?.totalItems ?? 0} items scored`
                     "
                 />
                 <MetricCard
                     label="Items below threshold"
                     :value="metric(summary?.itemsBelowThreshold)"
-                    helper="Avg score < 3.0 — needs focus"
+                    helper="Average latest score < 3.0 — needs focus"
                 />
             </section>
 
@@ -312,7 +313,7 @@ const metric = (value, suffix = '') =>
                                         :key="s.score"
                                         :class="SCORE_BUCKET_CLASS[s.score]"
                                         :style="{ width: `${s.pct}%` }"
-                                        :title="`${s.pct}% scored ${s.score} (${s.count} of ${i.timesScored})`"
+                                        :title="`${s.pct}% latest score ${s.score} (${s.count} of ${i.timesScored} mentees)`"
                                     />
                                 </div>
                                 <p class="mt-0.5 text-[10px] text-muted-foreground">{{ scoreBreakdownText(i) }}</p>
@@ -397,9 +398,9 @@ const metric = (value, suffix = '') =>
                             <tr>
                                 <th class="px-4 py-3 font-medium">#</th>
                                 <th class="px-4 py-3 font-medium">Item</th>
-                                <th class="px-4 py-3 font-medium text-right">Avg Score</th>
-                                <th class="px-4 py-3 font-medium text-right">% ≥ 4</th>
-                                <th class="px-4 py-3 font-medium text-right">Scored</th>
+                                <th class="px-4 py-3 font-medium text-right">Avg Latest</th>
+                                <th class="px-4 py-3 font-medium text-right" title="Share of mentees whose latest score is 4 or 5">% Achieved</th>
+                                <th class="px-4 py-3 font-medium text-right">Mentees</th>
                                 <th class="px-4 py-3 font-medium text-right">N/A</th>
                                 <th class="px-4 py-3 font-medium text-right"></th>
                             </tr>

@@ -1,4 +1,5 @@
 <script setup>
+import EchoActivityCard from '../../components/EchoActivityCard.vue';
 import InsightsPanel from '../../components/InsightsPanel.vue';
 import Badge from '../../components/ui/Badge.vue';
 import Card from '../../components/ui/Card.vue';
@@ -14,11 +15,12 @@ const props = defineProps({
     journey: { type: Object, required: true },
     sessions: { type: Array, default: () => [] },
     dayProgress: { type: Array, default: () => [] },
+    echoVisits: { type: Array, default: () => [] },
 });
 
 // Day-to-day delta, keyed by eval_date, for the separator row shown above the
-// first round of each day (compares this day's first round to the previous
-// day's last round).
+// first round of each day (compares each competency re-scored that day with
+// its latest earlier score).
 const dayOverDayByDate = computed(() => {
     const map = new Map();
     for (const d of props.dayProgress) {
@@ -124,6 +126,8 @@ const isCompetencySession = (sessionNumber) =>
             </div>
         </Card>
 
+        <EchoActivityCard v-if="echoVisits.length" :visits="echoVisits" />
+
         <!-- Sessions table -->
         <Card>
             <div class="border-b px-4 py-3">
@@ -164,8 +168,8 @@ const isCompetencySession = (sessionNumber) =>
                                         <span :class="dayOverDayByDate.get(s.date).dayOverDayDelta >= 0 ? 'text-emerald-600' : 'text-red-600'" class="font-medium">
                                             {{ dayOverDayByDate.get(s.date).dayOverDayDelta >= 0 ? '+' : '' }}{{ dayOverDayByDate.get(s.date).dayOverDayDelta }} avg
                                         </span>
-                                        vs last round on {{ dayOverDayByDate.get(s.date).prevDate }},
-                                        on {{ dayOverDayByDate.get(s.date).dayOverDayItems }} item{{ dayOverDayByDate.get(s.date).dayOverDayItems === 1 ? '' : 's' }} scored in both
+                                        on {{ dayOverDayByDate.get(s.date).dayOverDayItems }} competenc{{ dayOverDayByDate.get(s.date).dayOverDayItems === 1 ? 'y' : 'ies' }} re-scored on {{ s.date }},
+                                        against each one's latest earlier score
                                     </span>
                                 </td>
                             </tr>

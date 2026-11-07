@@ -1,0 +1,861 @@
+1
+00:00:00,000 --> 00:00:03,300
+Welcome to the PEN-Plus
+NCD reporting dashboard.
+
+2
+00:00:06,176 --> 00:00:09,376
+Everything mentors record on
+their tablets arrives here,
+
+3
+00:00:09,376 --> 00:00:11,876
+and is turned into reports.
+
+4
+00:00:17,647 --> 00:00:22,847
+We'll look at it three ways: following
+one mentee from visit to visit,
+
+5
+00:00:22,847 --> 00:00:26,447
+following a group of
+mentees, such as a district,
+
+6
+00:00:26,447 --> 00:00:30,547
+and finding the tools where
+mentees are most lacking.
+
+7
+00:00:45,000 --> 00:00:48,700
+Each person signs in
+with their own account.
+
+8
+00:00:52,059 --> 00:00:54,059
+Programme administrators
+see every district,
+
+9
+00:00:54,059 --> 00:00:57,359
+and district admins see only their own.
+
+10
+00:01:02,647 --> 00:01:06,247
+Mentors can sign in too,
+and see every district,
+
+11
+00:01:06,247 --> 00:01:08,747
+because they move between facilities.
+
+12
+00:01:15,000 --> 00:01:17,500
+The menu groups the reports.
+
+13
+00:01:19,412 --> 00:01:23,112
+Reports marked Pro belong
+to the Pro package.
+
+14
+00:01:26,471 --> 00:01:31,671
+We've included them in this demo
+so you can see what they add,
+
+15
+00:01:31,671 --> 00:01:35,371
+and we'll point them out as we go.
+
+16
+00:01:45,000 --> 00:01:50,600
+Every report starts with an Insights
+panel explaining what it shows and how to
+
+17
+00:01:50,600 --> 00:01:52,100
+read it.
+
+18
+00:02:02,778 --> 00:02:07,678
+Most reports can be filtered by
+tool, district, facility or mentee.
+
+19
+00:02:15,000 --> 00:02:17,900
+The dashboard is the starting point.
+
+20
+00:02:21,429 --> 00:02:25,029
+A journey is one mentee's
+progress on one tool,
+
+21
+00:02:25,029 --> 00:02:28,329
+from the first visit
+until they're competent.
+
+22
+00:02:38,571 --> 00:02:40,671
+There are fifteen journeys.
+
+23
+00:02:42,857 --> 00:02:47,257
+Four have reached competency, taking
+just under four sessions on average,
+
+24
+00:02:47,257 --> 00:02:50,157
+and ten gaps are still open.
+
+25
+00:03:01,071 --> 00:03:03,471
+Competence by tool breaks this down,
+
+26
+00:03:03,471 --> 00:03:07,171
+and every count opens
+the journeys behind it.
+
+27
+00:03:16,071 --> 00:03:19,771
+Active journeys lists mentees
+still working towards competency.
+
+28
+00:03:24,643 --> 00:03:27,143
+Let's follow one of them.
+
+29
+00:03:30,000 --> 00:03:35,300
+Journey Status lists every journey, and
+the filters find any mentee quickly.
+
+30
+00:03:41,739 --> 00:03:44,139
+Tendai Moyo, a nurse at Chikombedzi,
+
+31
+00:03:44,139 --> 00:03:48,239
+has achieved thirty-five of the thirty-seven
+required diabetes competencies.
+
+32
+00:03:56,413 --> 00:04:01,613
+A competency is achieved once its
+most recent score is four or five,
+
+33
+00:04:01,613 --> 00:04:04,513
+the same rule the tablet uses.
+
+34
+00:04:15,000 --> 00:04:20,700
+Here is every visit, with the phase
+and how many competencies were scored.
+
+35
+00:04:30,234 --> 00:04:33,834
+After each visit you can
+see where Tendai stood:
+
+36
+00:04:33,834 --> 00:04:37,434
+none achieved after the first
+visit, then sixteen, twenty-eight,
+
+37
+00:04:37,434 --> 00:04:38,934
+and thirty-five.
+
+38
+00:04:53,672 --> 00:04:55,672
+Later visits scored fewer competencies,
+
+39
+00:04:55,672 --> 00:04:59,772
+because the mentor focused
+on what was still missing.
+
+40
+00:05:10,078 --> 00:05:14,878
+The change between visits compares each
+competency with its own earlier score,
+
+41
+00:05:14,878 --> 00:05:17,378
+so it's a fair comparison.
+
+42
+00:05:30,000 --> 00:05:34,800
+The heatmap shows the whole journey
+at once, like the paper tool:
+
+43
+00:05:34,800 --> 00:05:38,500
+competencies down the side,
+visits across the top.
+
+44
+00:05:48,898 --> 00:05:52,198
+At the top, the insights summarise it.
+
+45
+00:05:55,512 --> 00:06:00,312
+Two competencies still need attention:
+D23, the yearly eye check, and D24,
+
+46
+00:06:00,312 --> 00:06:02,012
+yearly kidney screening.
+
+47
+00:06:09,685 --> 00:06:11,785
+Both last scored three.
+
+48
+00:06:13,465 --> 00:06:16,765
+The scoring key follows the paper tool.
+
+49
+00:06:20,079 --> 00:06:24,079
+Each score has a Mentee
+meaning and a Mentor meaning:
+
+50
+00:06:24,079 --> 00:06:28,979
+a three means satisfactory competency,
+and the mentor 'needed to prompt'.
+
+51
+00:06:39,921 --> 00:06:43,221
+Hover over any score to see both.
+
+52
+00:06:46,535 --> 00:06:52,635
+Green is four or five, yellow is
+three, and red is one or two.
+
+53
+00:06:59,764 --> 00:07:04,664
+A red outline marks a score
+lower than the one before.
+
+54
+00:07:10,157 --> 00:07:14,657
+The Latest column is the score
+that counts for competency.
+
+55
+00:07:19,606 --> 00:07:24,506
+D13 started at two and is
+now five, so it's achieved.
+
+56
+00:07:30,000 --> 00:07:32,900
+Each visit has its own report.
+
+57
+00:07:38,182 --> 00:07:42,282
+This is Tendai's second visit,
+during initial intensive mentorship.
+
+58
+00:07:50,455 --> 00:07:54,855
+It shows how the scores were spread,
+which competencies stood out,
+
+59
+00:07:54,855 --> 00:07:58,155
+and how they compare with earlier scores.
+
+60
+00:08:15,000 --> 00:08:19,900
+Visits and heatmaps can be
+printed or saved as a PDF.
+
+61
+00:08:30,000 --> 00:08:34,100
+Score Trajectory shows the
+same journey as a chart.
+
+62
+00:08:48,000 --> 00:08:50,900
+Tendai's climb towards
+competency is clear.
+
+63
+00:09:00,000 --> 00:09:04,400
+There's one open gap: Tendai orders
+urine protein for kidney screening,
+
+64
+00:09:04,400 --> 00:09:06,100
+but not creatinine.
+
+65
+00:09:16,800 --> 00:09:21,700
+It matches D24, one of the two
+competencies still to achieve.
+
+66
+00:09:30,000 --> 00:09:34,900
+In the monitoring app video, Tendai's
+mentor recorded a new visit.
+
+67
+00:09:40,761 --> 00:09:42,461
+D24 scored four.
+
+68
+00:09:43,696 --> 00:09:49,296
+D23 was marked not assessable, because
+there's no eye clinic in the district to
+
+69
+00:09:49,296 --> 00:09:50,796
+refer to.
+
+70
+00:09:59,348 --> 00:10:03,048
+On the tablet, the
+journey is now complete.
+
+71
+00:10:07,174 --> 00:10:10,874
+Once the tablet syncs,
+reporting picks it up.
+
+72
+00:10:15,000 --> 00:10:17,800
+Tendai's diabetes journey
+now shows Fully Competent,
+
+73
+00:10:17,800 --> 00:10:23,500
+with one competency not assessable,
+and how many visits and days it took.
+
+74
+00:10:38,529 --> 00:10:44,229
+On the heatmap, D24 is now four, and
+D23 shows the not-assessable symbol.
+
+75
+00:10:53,824 --> 00:10:56,224
+It no longer counts towards competency,
+
+76
+00:10:56,224 --> 00:11:01,524
+so Tendai isn't held back by a
+service the district doesn't have.
+
+77
+00:11:15,000 --> 00:11:19,500
+On the dashboard, Tendai is now
+the most recent completion.
+
+78
+00:11:29,063 --> 00:11:31,463
+Time to Competence, a Pro report,
+
+79
+00:11:31,463 --> 00:11:36,262
+measures the days from the first visit
+to competency for every completed
+
+80
+00:11:36,262 --> 00:11:38,363
+journey, and compares tools.
+
+81
+00:12:00,000 --> 00:12:02,900
+Not every mentee progresses as quickly.
+
+82
+00:12:08,710 --> 00:12:13,110
+Struggling Mentees ranks mentees by
+the average of their latest scores,
+
+83
+00:12:13,110 --> 00:12:14,610
+lowest first.
+
+84
+00:12:27,581 --> 00:12:32,881
+Simbarashe Gumbo, at Mucheke, has
+had several visits and is still low.
+
+85
+00:12:45,000 --> 00:12:47,000
+High-Risk Alerts, a Pro report,
+
+86
+00:12:47,000 --> 00:12:50,600
+watches the competencies that
+matter most for patient safety,
+
+87
+00:12:50,600 --> 00:12:57,100
+and lists every mentee whose latest
+score on one of them is one or two.
+
+88
+00:13:22,826 --> 00:13:25,626
+Two alerts are Simbarashe's:
+managing symptomatic hypoglycaemia,
+
+89
+00:13:25,626 --> 00:13:28,926
+and choosing epilepsy
+medicines step by step.
+
+90
+00:13:41,087 --> 00:13:42,787
+Both scored one.
+
+91
+00:13:45,000 --> 00:13:49,800
+After five visits, Simbarashe hasn't yet
+achieved any of the sixteen required
+
+92
+00:13:49,800 --> 00:13:53,100
+epilepsy competencies,
+and has three open gaps.
+
+93
+00:14:09,429 --> 00:14:15,129
+One, about taking a seizure history,
+is being addressed but is now overdue.
+
+94
+00:14:26,143 --> 00:14:27,843
+Let's follow it.
+
+95
+00:14:30,000 --> 00:14:34,400
+Gap Overview counts every gap: open,
+being addressed, overdue or resolved,
+
+96
+00:14:34,400 --> 00:14:37,700
+and how long gaps take to resolve.
+
+97
+00:14:53,824 --> 00:15:00,724
+In the gap list you can filter to the
+overdue ones, the gaps to chase first.
+
+98
+00:15:15,000 --> 00:15:20,300
+The gap report shows what was
+found, the plan, and its history.
+
+99
+00:15:29,694 --> 00:15:32,594
+The gap was identified in September.
+
+100
+00:15:37,041 --> 00:15:40,641
+Two weeks later the mentor
+started working on it,
+
+101
+00:15:40,641 --> 00:15:44,641
+planning to address it
+within a month, with a note:
+
+102
+00:15:44,641 --> 00:15:48,341
+practise witness history
+on the next two visits.
+
+103
+00:16:10,102 --> 00:16:12,202
+That date has passed.
+
+104
+00:16:15,000 --> 00:16:19,100
+Gaps are updated on the
+tablet, by the mentor.
+
+105
+00:16:27,656 --> 00:16:33,656
+This gap was dealt with at the last
+visit, so the mentor marks it resolved,
+
+106
+00:16:33,656 --> 00:16:37,356
+on that day, with a note on how.
+
+107
+00:17:00,000 --> 00:17:04,100
+After the sync, reporting
+shows the gap as resolved.
+
+108
+00:17:09,643 --> 00:17:13,643
+The history runs from identified,
+to being addressed, to resolved,
+
+109
+00:17:13,643 --> 00:17:17,743
+with each date, the mentor's
+name and their notes.
+
+110
+00:17:30,000 --> 00:17:34,500
+In Gap Overview, the overdue
+count is back to zero.
+
+111
+00:17:40,714 --> 00:17:45,114
+If the problem comes back, the
+mentor can reopen the gap,
+
+112
+00:17:45,114 --> 00:17:48,414
+and its history keeps
+the earlier resolution.
+
+113
+00:18:00,000 --> 00:18:02,900
+The same reports follow a group.
+
+114
+00:18:06,585 --> 00:18:12,285
+A group can be a district, a
+facility, a tool, or a combination.
+
+115
+00:18:20,854 --> 00:18:24,954
+Here is Masvingo district: four
+mentees on seven journeys.
+
+116
+00:18:30,732 --> 00:18:36,432
+Only one journey is complete so far:
+Rumbidzai Zhou's diabetes, in three visits.
+
+117
+00:18:45,000 --> 00:18:49,800
+Cohort Progress shows where a group
+stands after each visit, on average,
+
+118
+00:18:49,800 --> 00:18:52,300
+using each competency's latest score.
+
+119
+00:19:03,545 --> 00:19:08,345
+By the fourth visit, Masvingo's mentees
+have achieved under half of their
+
+120
+00:19:08,345 --> 00:19:09,845
+required competencies.
+
+121
+00:19:18,818 --> 00:19:24,118
+Switch to Chiredzi, and at the same
+point it's about three quarters.
+
+122
+00:19:31,909 --> 00:19:37,209
+That's a prompt to ask why, and
+whether Masvingo needs more support.
+
+123
+00:19:45,000 --> 00:19:49,500
+Struggling Mentees, filtered to
+the district, shows who is behind.
+
+124
+00:20:00,000 --> 00:20:04,400
+Two of Masvingo's four mentees have
+a current average below three:
+
+125
+00:20:04,400 --> 00:20:08,500
+Tafadzwa Mhlanga, who has only
+just started, and Simbarashe.
+
+126
+00:20:30,000 --> 00:20:35,600
+Needs Attention, a Pro report, lists
+journeys with no visit in the last thirty
+
+127
+00:20:35,600 --> 00:20:37,300
+days, longest first.
+
+128
+00:20:50,676 --> 00:20:54,376
+In Masvingo, Simbarashe's diabetes
+journey has waited longest.
+
+129
+00:21:00,405 --> 00:21:05,705
+The list can be printed to
+plan the next round of visits.
+
+130
+00:21:15,000 --> 00:21:19,400
+A mentee can't become competent until
+every required competency has been
+
+131
+00:21:19,400 --> 00:21:20,900
+evaluated.
+
+132
+00:21:28,585 --> 00:21:33,885
+Competency Coverage shows what each
+journey in the group hasn't covered yet.
+
+133
+00:21:42,170 --> 00:21:45,770
+Tafadzwa's kidney disease journey has
+twelve required competencies never
+
+134
+00:21:45,770 --> 00:21:47,270
+evaluated.
+
+135
+00:21:53,491 --> 00:21:56,691
+The evaluator filter shows
+journeys started by colleagues,
+
+136
+00:21:56,691 --> 00:22:01,591
+so a mentor taking over a
+group knows where to begin.
+
+137
+00:22:15,000 --> 00:22:17,500
+Groups can also be facilities.
+
+138
+00:22:20,000 --> 00:22:24,900
+Not Assessable shows, by facility, the
+competencies that can't be assessed.
+
+139
+00:22:31,000 --> 00:22:33,400
+At Musisinyane, oral
+morphine isn't stocked,
+
+140
+00:22:33,400 --> 00:22:37,900
+so two of Nyasha Dube's morphine
+competencies can't be assessed.
+
+141
+00:22:47,000 --> 00:22:50,200
+Grouped this way, the marks
+show where medicines,
+
+142
+00:22:50,200 --> 00:22:52,700
+tests and services are missing.
+
+143
+00:23:00,000 --> 00:23:04,800
+Evaluator Activity shows who is mentoring
+a group: in Masvingo, two mentors,
+
+144
+00:23:04,800 --> 00:23:07,700
+with their visits, mentees and tools.
+
+145
+00:23:27,000 --> 00:23:32,300
+Filter by month to check that every
+district is being visited regularly.
+
+146
+00:23:45,000 --> 00:23:46,700
+Now the tools.
+
+147
+00:23:48,396 --> 00:23:52,796
+Score Distribution compares them using
+each mentee's latest score on every
+
+148
+00:23:52,796 --> 00:23:54,296
+competency.
+
+149
+00:24:01,981 --> 00:24:08,081
+The % Goal column is the share of
+required competencies at four or five.
+
+150
+00:24:17,830 --> 00:24:21,130
+Heart diseases, liver and
+echocardiography are strong.
+
+151
+00:24:25,755 --> 00:24:30,555
+The weakest are epilepsy, at zero,
+severe hypertension, at about a third,
+
+152
+00:24:30,555 --> 00:24:33,055
+and respiratory diseases, under half.
+
+153
+00:24:45,000 --> 00:24:50,700
+Hot Spots, a Pro report, ranks tools and
+competencies by mentees' latest scores.
+
+154
+00:24:59,444 --> 00:25:02,244
+The same three tools come out lowest,
+
+155
+00:25:02,244 --> 00:25:06,744
+and the chart names the individual
+competencies mentees find hardest.
+
+156
+00:25:18,333 --> 00:25:22,733
+Filtered to Masvingo, kidney disease
+and severe hypertension are the weakest
+
+157
+00:25:22,733 --> 00:25:24,233
+there.
+
+158
+00:25:31,667 --> 00:25:36,967
+Combining a group with a tool shows
+exactly where training is needed.
+
+159
+00:25:45,000 --> 00:25:47,900
+Tool Analysis looks inside one tool.
+
+160
+00:25:54,000 --> 00:25:58,900
+For severe hypertension, the weakest
+section is emergency and urgent care.
+
+161
+00:26:10,500 --> 00:26:13,700
+The competencies needing
+the most attention are H15,
+
+162
+00:26:13,700 --> 00:26:17,300
+recognising acute organ damage
+that needs admission, and H17,
+
+163
+00:26:17,300 --> 00:26:19,400
+managing a hypertensive emergency.
+
+164
+00:26:42,000 --> 00:26:47,300
+These are clear topics for training,
+and for the next mentorship visits.
+
+165
+00:27:00,000 --> 00:27:04,100
+The Low-Score Watchlist, also
+Pro, turns that into names.
+
+166
+00:27:13,065 --> 00:27:18,265
+For each competency, it lists the
+mentees whose latest score is below the
+
+167
+00:27:18,265 --> 00:27:22,365
+competency level, so mentors
+know who to focus on.
+
+168
+00:27:45,000 --> 00:27:49,100
+Gaps tell the same story
+in mentors' own words.
+
+169
+00:27:56,250 --> 00:28:01,450
+Gap Overview shows which tools gather
+the most gaps and how quickly they're
+
+170
+00:28:01,450 --> 00:28:02,950
+resolved.
+
+171
+00:28:13,750 --> 00:28:17,350
+Filter by domain to see whether
+they're about knowledge,
+
+172
+00:28:17,350 --> 00:28:19,450
+clinical skills or communication.
+
+173
+00:28:30,000 --> 00:28:34,800
+Echo Activity, a Pro report, brings
+together the two counts the Echocardiogram
+
+174
+00:28:34,800 --> 00:28:38,400
+tool records at each visit: echocardiograms
+performed under supervision,
+
+175
+00:28:38,400 --> 00:28:41,700
+and those with a correct final diagnosis.
+
+176
+00:28:55,200 --> 00:29:01,200
+Kudzai Banda's accuracy has risen from
+one in three at the first visit to seven
+
+177
+00:29:01,200 --> 00:29:02,700
+in eight.
+
+178
+00:29:10,500 --> 00:29:13,000
+The counts never affect competency.
+
+179
+00:29:15,000 --> 00:29:17,900
+Every report can be taken further.
+
+180
+00:29:24,310 --> 00:29:28,310
+Exports creates spreadsheets of scores,
+journeys, gaps and mentor activity,
+
+181
+00:29:28,310 --> 00:29:34,010
+every day and every Monday, and several
+reports have their own export button.
+
+182
+00:30:00,000 --> 00:30:03,200
+One mentee, a group, or a whole tool:
+
+183
+00:30:03,200 --> 00:30:06,000
+reporting follows every mentee
+until they're competent,
+
+184
+00:30:06,000 --> 00:30:09,300
+and shows where support is needed most.
+
+185
+00:30:25,385 --> 00:30:27,485
+Thank you for watching.

@@ -5,6 +5,7 @@ import TableLink from '../../components/ui/TableLink.vue';
 import AppLayout from '../../layouts/AppLayout.vue';
 import { Head, Link } from '@inertiajs/vue3';
 import { BarChart2 } from 'lucide-vue-next';
+import { scoreMeaning } from '../../scoreMeanings';
 
 defineOptions({ layout: AppLayout });
 
@@ -42,10 +43,10 @@ function overallMax(row) {
 
     <main class="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
         <InsightsPanel
-            summary="Compares recorded score frequencies across tools to show the distribution of competency ratings."
+            summary="Compares where mentees currently stand on each tool, using each mentee's latest score on every competency."
             :points="[
-                'The chart shows counts of scored items, not counts of mentees or journeys; a session with more assessed items contributes more observations.',
-                'N/A and missing items are not numeric ratings. Interpret score counts alongside the number of sessions and items assessed.',
+                'Each mentee counts once per competency, at their latest score: the same rule that decides competency. Earlier, lower scores no longer count once a competency has been re-scored.',
+                'N/A never replaces an earlier score, and competencies marked not assessable are left out. Competencies never evaluated do not appear.',
                 'A concentration at 4–5 indicates stronger recorded performance; scores 1–3 identify competencies that may need further support.',
                 'Advanced competencies are reported separately because they are not required to meet basic competence.',
             ]"
@@ -54,7 +55,7 @@ function overallMax(row) {
             <div>
                 <h1 class="text-2xl font-semibold tracking-normal">Score Distribution by Tool</h1>
                 <p class="mt-1 text-sm text-muted-foreground">
-                    How scores 1–5 are distributed per mentorship tool — colour intensity reflects volume.
+                    How mentees' latest scores 1–5 are distributed per mentorship tool — colour intensity reflects volume.
                     "% Goal" covers basic competencies only; advanced (grey) items are reported separately.
                 </p>
             </div>
@@ -68,13 +69,13 @@ function overallMax(row) {
             </Card>
             <Card class="rounded-xl p-4 text-center">
                 <div class="text-2xl font-semibold">{{ props.totalScored.toLocaleString() }}</div>
-                <div class="text-xs text-muted-foreground">Total scored responses</div>
+                <div class="text-xs text-muted-foreground">Latest scores</div>
             </Card>
             <Card class="rounded-xl p-4 text-center">
                 <div class="text-2xl font-semibold">
                     {{ tools.length > 0 ? (props.totalScored / props.totalItems).toFixed(1) : '—' }}
                 </div>
-                <div class="text-xs text-muted-foreground">Avg responses per tool</div>
+                <div class="text-xs text-muted-foreground">Avg latest scores per tool</div>
             </Card>
             <Card class="rounded-xl p-4 text-center">
                 <div class="text-2xl font-semibold">
@@ -94,13 +95,14 @@ function overallMax(row) {
                             <th
                                 v-for="label in SCORE_LABELS"
                                 :key="label"
-                                class="px-4 py-3 text-center font-medium"
+                                class="cursor-help px-4 py-3 text-center font-medium"
+                                :title="scoreMeaning(Number(label))"
                             >
                                 {{ label }}
                             </th>
                             <th
                                 class="px-4 py-3 text-center font-medium"
-                                title="Basic (non-advanced) competencies scoring 4-5 — advanced/grey items aren't required for competency, so they're excluded here and reported separately."
+                                title="Basic (non-advanced) competencies whose latest score is 4–5 — advanced/grey items aren't required for competency, so they're excluded here and reported separately."
                             >
                                 % Goal (Basic, 4–5)
                             </th>

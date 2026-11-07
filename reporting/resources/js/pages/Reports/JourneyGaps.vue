@@ -157,10 +157,22 @@ const supervisionLabel = (level) =>
                             </td>
                             <td class="px-4 py-3">
                                 <span
+                                    v-if="g.isOverdue"
+                                    class="mr-1 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-semibold text-white"
+                                >
+                                    Overdue
+                                </span>
+                                <span
                                     v-if="g.isResolved"
                                     class="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700"
                                 >
                                     Resolved
+                                </span>
+                                <span
+                                    v-else-if="g.status === 'in_progress'"
+                                    class="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold text-sky-700"
+                                >
+                                    Being addressed
                                 </span>
                                 <span
                                     v-else

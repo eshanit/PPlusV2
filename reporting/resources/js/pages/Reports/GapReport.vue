@@ -33,6 +33,21 @@ const scoreColor = (score) => {
     return 'text-red-600';
 };
 
+// Same labels as the monitoring app's gap statuses.
+const STATUS_LABELS = { open: 'Open', in_progress: 'Being addressed', resolved: 'Resolved' };
+const STATUS_BADGE = {
+    open: 'bg-orange-100 text-orange-700',
+    in_progress: 'bg-sky-100 text-sky-700',
+    resolved: 'bg-emerald-100 text-emerald-700',
+};
+const STATUS_DOT = { open: 'bg-orange-500', in_progress: 'bg-sky-500', resolved: 'bg-emerald-500' };
+
+// A reopened gap goes back to Open, so say so rather than just "Open".
+const historyLabel = (change, index) =>
+    change.status === 'open' && props.gap.history.slice(0, index).some((c) => c.status === 'resolved')
+        ? 'Reopened'
+        : STATUS_LABELS[change.status] ?? change.status;
+
 const scoreDelta = computed(() => {
     if (props.stats.avgScoreBefore == null || props.stats.avgScoreAfter == null) return null;
     return +(props.stats.avgScoreAfter - props.stats.avgScoreBefore).toFixed(2);
@@ -98,7 +113,7 @@ const chartOptions = computed(() => {
             :points="[
                 'A gap records a development need separately from item scores; its domain and description explain the concern and planned response.',
                 'The trajectory chart provides journey-level score context and may include sessions before and after this gap was identified.',
-                'Open status means no resolution has been recorded. Confirm the resolution note and follow-up before treating the need as closed.',
+                'A gap is Open, Being addressed (with a date to address it by; overdue once that date passes) or Resolved, and can be reopened. The history lists every change mentors made in the monitoring app.',
                 'Use this detail to coordinate mentorship and supervision, not as a substitute for clinical judgement.',
             ]"
         />
@@ -123,17 +138,11 @@ const chartOptions = computed(() => {
         <!-- Status badge -->
         <div class="flex items-center gap-3">
             <h1 class="text-xl font-semibold">Gap Analysis</h1>
-            <span
-                v-if="gap.isResolved"
-                class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700"
-            >
-                Resolved
+            <span class="rounded-full px-3 py-1 text-xs font-semibold" :class="STATUS_BADGE[gap.status]">
+                {{ STATUS_LABELS[gap.status] }}
             </span>
-            <span
-                v-else
-                class="rounded-full bg-orange-100 px-3 py-1 text-xs font-semibold text-orange-700"
-            >
-                Open
+            <span v-if="gap.isOverdue" class="rounded-full bg-red-600 px-3 py-1 text-xs font-semibold text-white">
+                Overdue
             </span>
         </div>
 
@@ -195,7 +204,38 @@ const chartOptions = computed(() => {
                     <p class="mb-1 text-xs font-medium uppercase text-muted-foreground">Covering Later</p>
                     <p class="text-sm text-amber-600">Planned for a later session</p>
                 </div>
+
+                <div v-if="gap.status === 'in_progress' && gap.targetDate">
+                    <p class="mb-1 text-xs font-medium uppercase" :class="gap.isOverdue ? 'text-red-700' : 'text-muted-foreground'">Address By</p>
+                    <p class="text-sm tabular-nums" :class="gap.isOverdue ? 'font-semibold text-red-700' : ''">{{ gap.targetDate }}</p>
+                </div>
             </div>
+        </Card>
+
+        <!-- Status history, as recorded in the monitoring app -->
+        <Card class="p-4">
+            <p class="mb-3 text-xs font-medium uppercase text-muted-foreground">History</p>
+            <ol class="space-y-3 border-l-2 border-muted pl-4">
+                <li class="relative">
+                    <span class="absolute -left-[1.3rem] top-1.5 size-2.5 rounded-full bg-orange-500" />
+                    <p class="text-sm">
+                        <span class="font-semibold">Identified</span>
+                        <span class="text-muted-foreground"> · {{ gap.identifiedAt }}<template v-if="gap.identifiedBy"> by {{ gap.identifiedBy }}</template></span>
+                    </p>
+                </li>
+                <li v-for="(change, index) in gap.history" :key="index" class="relative">
+                    <span class="absolute -left-[1.3rem] top-1.5 size-2.5 rounded-full" :class="STATUS_DOT[change.status] ?? 'bg-muted-foreground'" />
+                    <p class="text-sm">
+                        <span class="font-semibold">{{ historyLabel(change, index) }}</span>
+                        <span class="text-muted-foreground">
+                            · {{ change.date ?? '—' }}<template v-if="change.byName"> by {{ change.byName }}</template>
+                            <template v-if="change.targetDate"> · address by {{ change.targetDate }}</template>
+                        </span>
+                    </p>
+                    <p v-if="change.note" class="mt-0.5 text-sm text-muted-foreground">{{ change.note }}</p>
+                </li>
+            </ol>
+            <p v-if="gap.history.length === 0" class="mt-2 text-xs text-muted-foreground">No status changes recorded yet.</p>
         </Card>
 
         <!-- Context stats row -->
@@ -299,7 +339,7 @@ const chartOptions = computed(() => {
             <div class="border-b px-4 py-3">
                 <h2 class="text-base font-semibold">Score Trajectory</h2>
                 <p class="text-xs text-muted-foreground">
-                    Average score per session. The orange line marks when this gap was identified.
+                    Average of each competency's latest score after every session. The orange line marks when this gap was identified.
                 </p>
             </div>
             <div class="p-4">
@@ -338,7 +378,7 @@ const chartOptions = computed(() => {
 
         <!-- No-resolution nudge -->
         <div v-else class="rounded-md border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-700">
-            <span class="font-medium">Gap is still open.</span>
+            <span class="font-medium">{{ gap.isOverdue ? 'Gap is overdue.' : gap.status === 'in_progress' ? 'Gap is being addressed.' : 'Gap is still open.' }}</span>
             {{ gap.daysOpen }} days since identification.
             <span v-if="gap.timeline"> Planned timeline: {{ gap.timeline }}.</span>
         </div>

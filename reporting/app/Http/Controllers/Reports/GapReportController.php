@@ -110,6 +110,12 @@ class GapReportController extends Controller
                 'resolvedAt' => $gap->resolved_at?->toDateString(),
                 'isResolved' => $gap->resolved_at !== null,
                 'daysOpen' => (int) $daysOpen,
+                // Same status and overdue rules as the gap list.
+                'status' => $gap->resolved_at !== null ? 'resolved' : ($gap->status === 'in_progress' ? 'in_progress' : 'open'),
+                'targetDate' => $gap->target_date?->toDateString(),
+                'isOverdue' => $gap->resolved_at === null && $gap->target_date !== null && $gap->target_date->lt(now()->startOfDay()),
+                'history' => $this->history($gap),
+                'identifiedBy' => $gap->evaluator ? trim("{$gap->evaluator->firstname} {$gap->evaluator->lastname}") : null,
             ],
             'journey' => [
                 'groupId' => $journey->evaluation_group_id,
@@ -136,5 +142,42 @@ class GapReportController extends Controller
             'domainLabels' => self::DOMAINS,
             'supervisionLabels' => self::SUPERVISION_LEVELS,
         ]);
+    }
+
+    /**
+     * The gap's status changes as the app recorded them, oldest first. Dates are
+     * converted the same way the sync converts the gap's own dates.
+     *
+     * @return array<int, array{status: string, date: ?string, byName: ?string, note: ?string, targetDate: ?string}>
+     */
+    private function history(GapEntry $gap): array
+    {
+        $toDate = fn ($ms): ?string => is_numeric($ms) ? date('Y-m-d', intdiv((int) $ms, 1000)) : null;
+
+        $history = collect($gap->status_history ?? [])
+            ->filter(fn ($change): bool => is_array($change) && isset($change['status']))
+            ->sortBy(fn (array $change): int => (int) ($change['changedAt'] ?? $change['date'] ?? 0))
+            ->map(fn (array $change): array => [
+                'status' => (string) $change['status'],
+                'date' => $toDate($change['date'] ?? null),
+                'byName' => $change['byName'] ?? null,
+                'note' => $change['note'] ?? null,
+                'targetDate' => $toDate($change['targetDate'] ?? null),
+            ])
+            ->values();
+
+        // Gaps resolved before statuses existed have a resolved date but no history.
+        $lastStatus = $history->last()['status'] ?? null;
+        if ($gap->resolved_at && $lastStatus !== 'resolved') {
+            $history->push([
+                'status' => 'resolved',
+                'date' => $gap->resolved_at->toDateString(),
+                'byName' => null,
+                'note' => $gap->resolution_note,
+                'targetDate' => null,
+            ]);
+        }
+
+        return $history->all();
     }
 }

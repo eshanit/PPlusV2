@@ -28,8 +28,8 @@ const chartSeries = computed(() => [
 const chartOptions = computed(() => ({
     chart: { type: 'bar' },
     plotOptions: { bar: { horizontal: true, borderRadius: 3, barHeight: '60%' } },
-    xaxis: { title: { text: 'Sessions' } },
-    yaxis: { categories: top15.value.map((r) => r.name) },
+    // Horizontal bars still take their names from xaxis.categories; ApexCharts draws them down the side.
+    xaxis: { categories: top15.value.map((r) => r.name), title: { text: 'Sessions' } },
     dataLabels: { enabled: true, formatter: (val) => val },
     tooltip: { y: { formatter: (val) => `${val} sessions` } },
 }));

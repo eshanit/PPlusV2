@@ -60,6 +60,9 @@ wording; `ScoreLegend` shows Score / Mentee / Mentor as a table, and `ScoreRow`
 shows both meanings, labelled, once a score is tapped, as does its previous-score
 line. `ScoreChip` shows both wherever a full score meaning appears (review,
 session details, round lists); its `short` form stays one word. Nothing extra is stored.
+Reporting shows the same two meanings from `reporting/resources/js/scoreMeanings.js`
+(keep it in step): the `ScoreKey` table on the heatmap and session report, and
+score tooltips there and on Score Distribution.
 
 ### Unlimited sessions
 
@@ -202,6 +205,11 @@ buttons (`EchoActivityCounts`), the review and session pages show diagnostic
 accuracy (`EchoActivitySummary`), and the journey page shows totals and a
 per-visit trend (`EchoActivityCard`). Item E8 shows the visit's accuracy as
 information only; it never sets a score. See `monitoring/TABLET_UI.md`.
+
+Reporting: the Echo Activity report (`/echo-activity`, Pro) shows totals, accuracy
+per mentee (first → latest visit) and accuracy by visit number; echo journeys'
+sessions and heatmap pages show `EchoActivityCard`. All read
+`ReportQueryService::getEchoVisits()`.
 
 ### Advanced items
 
@@ -389,6 +397,15 @@ report, Gap report, Journey sessions, Struggling mentees, Needs attention,
 Journey status and Evaluator activity follow this. Item analysis reports
 coverage: journeys and sessions that evaluated the item, and journeys that never
 have.
+
+**Latest scores, not lifetime averages (client decision, 2026-11-07):** item-level
+figures use each journey's latest score per item (`v_latest_item_scores`), never
+an average of every score ever given. Tool Analysis, Score Distribution, Hot
+Spots, Low-Score Watchlist, High-Risk Alerts and the heatmap's Latest column all
+follow this. Tool Analysis's N/A counts still count every session, as they
+measure attempts. Day-to-day changes (`v_day_progress`, migration
+`2026_11_07_000001`, and the heatmap's date headers) compare each item re-scored
+that day with its latest earlier score.
 
 Useful future reporting view:
 
@@ -659,6 +676,14 @@ Exposed state: `cleanupRunning`, `lastCleanupAt`, `lastCleanupPurged`. Triggered
   presenter is `evaluator@penplus.local`; three colleague evaluators are demo
   users. Run `php artisan couchdb:push-users` before seeding. The old 100-mentee
   `seed-demo-couchdb.ts` is kept but no longer used.
+- **Click-through videos** are recorded with Playwright from `monitoring/`:
+  `scripts/record-walkthrough.ts` (monitoring_script_3.md) and
+  `scripts/record-reporting.ts` (reporting_script_1.md, which reuses the first
+  one's recorder and tablet steps). Both need the dev servers running (monitoring
+  on port 3005), reset the demo data before and after, and take `--part=N` and
+  `--check`. The reporting one also removes from MySQL the visit and gap it added,
+  because `sync:couchdb` never deletes. Output goes to `monitoring/recordings/`
+  (git-ignored). Scene times match the scripts, so edit both together.
 - **Not assessable** (client request, 2026-10-26; see `NOT_ASSESSABLE.md`): a tool
   item can be marked not assessable at the mentee's facility with a reason code
   (`IItemScore.notAssessable`, score null). The latest entry wins: a later score
@@ -667,8 +692,11 @@ Exposed state: `cleanupRunning`, `lastCleanupAt`, `lastCleanupPurged`. Triggered
   `useCompetency.ts`. Reporting stores it in `session_item_scores.not_assessable_reason`
   and `not_assessable_note`, and applies the same rule in `v_evaluation_group_status`,
   `v_journey_progress`, `v_item_coverage` and `v_latest_item_scores`
-  (migration `2026_10_26_000001`). The report is at `/not-assessable`. Reason labels
-  live in three places; keep them in step.
+  (migration `2026_10_26_000001`). The report is at `/not-assessable`. The session
+  report shows marks as ⊘ with the reason (not as N/A), the mentee scores export
+  has reason and note columns, and the dashboard has a count card. Reason labels
+  live in three places (the monitoring app, `NotAssessableController::REASONS`,
+  `reporting/resources/js/notAssessable.js`); keep them in step.
 - **Evaluators see every district in reporting** (they move between
   facilities). `ReportScopeService` and `canFilterDistrict()` exempt
   `isEvaluator()`; only district admins stay district-scoped.

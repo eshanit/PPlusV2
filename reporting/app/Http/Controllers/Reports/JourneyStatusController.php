@@ -30,7 +30,9 @@ class JourneyStatusController extends Controller
             ->when($request->mentee_id, fn ($q) => $q->where('v_journey_summary.mentee_id', $request->mentee_id))
             ->when($request->district_id, fn ($q) => $q->where('v_journey_summary.district_id', $request->district_id))
             ->when($request->facility_id, fn ($q) => $q->where('v_journey_summary.facility_id', $request->facility_id))
-            ->when($request->status, fn ($q) => $q->where('v_journey_summary.competency_status', $request->status))
+            // 'competent' means Basic Competent or better, as the dashboard counts it.
+            ->when($request->status === 'competent', fn ($q) => $q->whereIn('v_journey_summary.competency_status', ['basic_competent', 'fully_competent']))
+            ->when($request->status && $request->status !== 'competent', fn ($q) => $q->where('v_journey_summary.competency_status', $request->status))
             ->orderBy('v_journey_summary.latest_session_date', 'desc')
             ->select(['v_journey_summary.*', 'vsn.day_round_number']);
 

@@ -22,16 +22,20 @@ class HotSpotsController extends Controller
         $facilityId = $request->input('facility_id') ?: null;
         $districtId = $request->input('district_id') ?: null;
 
+        // Each journey's latest score per item (the competency rule), so items
+        // rank by where mentees stand now, not by their first-visit scores.
+        $latest = DB::table('v_latest_item_scores as ls')
+            ->whereRaw(...$this->scope->scope('ls'))
+            ->when($facilityId, fn ($q) => $q->where('ls.facility_id', $facilityId))
+            ->when($districtId, fn ($q) => $q->where('ls.district_id', $districtId))
+            ->select(['ls.item_id', 'ls.mentee_score']);
+
         $rows = DB::table('evaluation_items as ei')
             ->join('tool_categories as tc', 'tc.id', '=', 'ei.category_id')
             ->join('tools as t', 't.id', '=', 'ei.tool_id')
-            ->leftJoin('v_session_item_scores as sis', 'sis.item_id', '=', 'ei.id')
-            ->leftJoin('evaluation_sessions as es', 'es.id', '=', 'sis.session_id')
+            ->joinSub($latest, 'sis', 'sis.item_id', '=', 'ei.id')
             ->where('t.slug', '!=', 'counselling')
-            ->whereRaw(...$this->scope->scope('es'))
             ->when($toolId, fn ($q) => $q->where('ei.tool_id', $toolId))
-            ->when($facilityId, fn ($q) => $q->where('es.facility_id', $facilityId))
-            ->when($districtId, fn ($q) => $q->where('es.district_id', $districtId))
             ->select([
                 'ei.id',
                 'ei.slug',

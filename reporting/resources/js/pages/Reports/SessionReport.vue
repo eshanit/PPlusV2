@@ -3,6 +3,9 @@ import ApexChart from '../../components/ui/ApexChart.vue';
 import Badge from '../../components/ui/Badge.vue';
 import Card from '../../components/ui/Card.vue';
 import InsightsPanel from '../../components/InsightsPanel.vue';
+import ScoreKey from '../../components/ScoreKey.vue';
+import { notAssessableLabel } from '../../notAssessable';
+import { scoreMeaning } from '../../scoreMeanings';
 import AppLayout from '../../layouts/AppLayout.vue';
 import { Head, Link } from '@inertiajs/vue3';
 import { AlertTriangle, ArrowLeft, Award, ChevronDown, ChevronRight, FileText, MapPin, Printer, TrendingDown, TrendingUp } from 'lucide-vue-next';
@@ -28,7 +31,7 @@ let savedBuckets = null;
 
 function handleBeforePrint() {
     savedBuckets = new Set(openBuckets.value);
-    openBuckets.value = new Set(['na', 1, 2, 3, 4, 5]);
+    openBuckets.value = new Set(['na', 'notAssessable', 1, 2, 3, 4, 5]);
 }
 
 function handleAfterPrint() {
@@ -136,16 +139,10 @@ const SUPERVISION_LABELS = {
 };
 const supervisionLabel = (level) => SUPERVISION_LABELS[level] ?? level ?? '—';
 
-// Exact wording from the PEN-Plus Mentorship Tool's scoring rubric (mentee
-// row) — shown as score badge tooltips, matching the journey heatmap.
-const SCORE_RUBRIC = {
-    1: 'Does not demonstrate competency',
-    2: 'Demonstrates basic competency',
-    3: 'Demonstrates satisfactory competency',
-    4: 'Demonstrates advanced competency',
-    5: 'Demonstrates exceptional competency',
-};
-const scoreTooltip = (score) => (score == null ? 'N/A — the competency cannot be evaluated' : SCORE_RUBRIC[score]);
+// The score's Mentee and Mentor meanings, matching the journey heatmap.
+const scoreTooltip = (score) => scoreMeaning(score);
+const notAssessableTooltip = (item) =>
+    `Not assessable here: ${notAssessableLabel(item.notAssessable)}${item.notAssessableNote ? ` — ${item.notAssessableNote}` : ''}. Left out of competency until scored.`;
 
 // Per the tool's phase-graduation rule, only basic (non-advanced)
 // competencies count toward the 70% threshold — explained on hover since a
@@ -222,19 +219,24 @@ const sessionStrengths = computed(() =>
 // ── distribution bar ─────────────────────────────────────────────────────────
 const totalItems = computed(() => props.items.length);
 
+// `title` names the bucket in the accordion; `short` in the compact legend.
 const buckets = computed(() => [
-    { key: 'na', label: 'N/A', count: props.distribution.na ?? 0, color: 'bg-muted-foreground/30' },
-    { key: 1, label: '1', count: props.distribution[1] ?? 0, color: 'bg-red-400' },
-    { key: 2, label: '2', count: props.distribution[2] ?? 0, color: 'bg-orange-400' },
-    { key: 3, label: '3', count: props.distribution[3] ?? 0, color: 'bg-amber-400' },
-    { key: 4, label: '4', count: props.distribution[4] ?? 0, color: 'bg-emerald-400' },
-    { key: 5, label: '5', count: props.distribution[5] ?? 0, color: 'bg-emerald-600' },
+    { key: 'na', short: 'N/A', title: 'Not observed (N/A)', count: props.distribution.na ?? 0, color: 'bg-muted-foreground/30' },
+    { key: 'notAssessable', short: 'Not assessable', title: 'Not assessable here', count: props.distribution.notAssessable ?? 0, color: 'bg-slate-500' },
+    ...[1, 2, 3, 4, 5].map((score) => ({
+        key: score,
+        short: `Score ${score}`,
+        title: `Score ${score}`,
+        tooltip: scoreMeaning(score),
+        count: props.distribution[score] ?? 0,
+        color: { 1: 'bg-red-400', 2: 'bg-orange-400', 3: 'bg-amber-400', 4: 'bg-emerald-400', 5: 'bg-emerald-600' }[score],
+    })),
 ]);
 
 const itemsByBucket = computed(() => {
-    const groups = { na: [], 1: [], 2: [], 3: [], 4: [], 5: [] };
+    const groups = { na: [], notAssessable: [], 1: [], 2: [], 3: [], 4: [], 5: [] };
     for (const item of props.items) {
-        const key = item.score == null ? 'na' : item.score;
+        const key = item.notAssessable ? 'notAssessable' : item.score == null ? 'na' : item.score;
         if (key in groups) groups[key].push(item);
     }
     return groups;
@@ -520,7 +522,7 @@ const trajectoryOptions = computed(() => ({
                         :key="b.key"
                         :class="[b.color, 'transition-all']"
                         :style="{ width: totalItems > 0 ? `${(b.count / totalItems) * 100}%` : '0%' }"
-                        :title="`Score ${b.label}: ${b.count}`"
+                        :title="`${b.title}: ${b.count}`"
                     />
                 </div>
 
@@ -528,8 +530,8 @@ const trajectoryOptions = computed(() => ({
                 <div class="space-y-1.5">
                     <div v-for="b in buckets" :key="b.key" class="flex items-center gap-2 text-sm">
                         <span :class="[b.color, 'inline-block size-3 shrink-0 rounded-sm']" />
-                        <span class="w-8 text-xs text-muted-foreground">
-                            {{ b.key === 'na' ? 'N/A' : `Score ${b.label}` }}
+                        <span class="w-24 shrink-0 text-xs text-muted-foreground" :title="b.tooltip">
+                            {{ b.short }}
                         </span>
                         <div class="flex-1">
                             <div class="h-1.5 w-full rounded-full bg-muted">
@@ -643,6 +645,8 @@ const trajectoryOptions = computed(() => ({
             </div>
         </Card>
 
+        <ScoreKey />
+
         <!-- Items by score (accordion) -->
         <Card>
             <div class="border-b px-4 py-3">
@@ -656,8 +660,8 @@ const trajectoryOptions = computed(() => ({
                     >
                         <div class="flex items-center gap-2">
                             <span :class="[b.color, 'inline-block size-2.5 rounded-sm']" />
-                            <span class="font-medium">
-                                {{ b.key === 'na' ? 'Not Evaluated (N/A)' : `Score ${b.label}` }}
+                            <span class="font-medium" :title="b.tooltip">
+                                {{ b.title }}
                             </span>
                             <span class="text-muted-foreground">({{ b.count }})</span>
                         </div>
@@ -742,7 +746,8 @@ const trajectoryOptions = computed(() => ({
                                 >
                                     {{ item.score }}
                                 </span>
-                                <span v-else class="text-xs text-muted-foreground/50" title="N/A — the competency cannot be evaluated">—</span>
+                                <span v-else-if="item.notAssessable" class="text-sm text-slate-600" :title="notAssessableTooltip(item)">⊘</span>
+                                <span v-else class="text-xs text-muted-foreground/50" title="N/A — not observed this visit">—</span>
                             </td>
                             <td class="px-3 py-2.5 text-center">
                                 <span v-if="item.prevScore != null" class="text-xs text-muted-foreground tabular-nums">
@@ -810,7 +815,8 @@ const trajectoryOptions = computed(() => ({
                                 >
                                     {{ item.score }}
                                 </span>
-                                <span v-else class="text-xs text-muted-foreground/50" title="N/A — the competency cannot be evaluated">—</span>
+                                <span v-else-if="item.notAssessable" class="text-sm text-slate-600" :title="notAssessableTooltip(item)">⊘</span>
+                                <span v-else class="text-xs text-muted-foreground/50" title="N/A — not observed this visit">—</span>
                             </td>
                             <td class="px-3 py-2.5 text-center">
                                 <span v-if="item.prevScore != null" class="text-xs text-muted-foreground tabular-nums">

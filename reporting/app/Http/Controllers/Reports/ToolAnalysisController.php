@@ -30,14 +30,32 @@ class ToolAnalysisController extends Controller
         $summary = null;
 
         if ($selectedTool) {
-            $rows = DB::table('evaluation_items as ei')
-                ->leftJoin('tool_categories as tc', 'tc.id', '=', 'ei.category_id')
-                ->leftJoin('v_session_item_scores as sis', 'sis.item_id', '=', 'ei.id')
-                ->leftJoin('evaluation_sessions as es', 'es.id', '=', 'sis.session_id')
-                ->where('ei.tool_id', $toolId)
+            // Scores are each journey's latest score per item (the competency
+            // rule), so an item counts as achieved for a journey once its most
+            // recent score is 4 or 5, however low its earlier scores were.
+            $latest = DB::table('v_latest_item_scores as ls')
+                ->where('ls.tool_id', $toolId)
+                ->whereRaw(...$this->scope->scope('ls'))
+                ->when($districtId, fn ($q) => $q->where('ls.district_id', $districtId))
+                ->when($facilityId, fn ($q) => $q->where('ls.facility_id', $facilityId))
+                ->select(['ls.item_id', 'ls.mentee_score']);
+
+            // N/A is about attempts, not standing, so it still counts every session.
+            $attempts = DB::table('v_session_item_scores as sis')
+                ->join('evaluation_sessions as es', 'es.id', '=', 'sis.session_id')
+                ->where('es.tool_id', $toolId)
                 ->whereRaw(...$this->scope->scope('es'))
                 ->when($districtId, fn ($q) => $q->where('es.district_id', $districtId))
                 ->when($facilityId, fn ($q) => $q->where('es.facility_id', $facilityId))
+                ->groupBy('sis.item_id')
+                ->selectRaw('sis.item_id, COUNT(*) as attempts, COUNT(*) - COUNT(sis.mentee_score) as na')
+                ->get()
+                ->keyBy('item_id');
+
+            $rows = DB::table('evaluation_items as ei')
+                ->leftJoin('tool_categories as tc', 'tc.id', '=', 'ei.category_id')
+                ->leftJoinSub($latest, 'sis', 'sis.item_id', '=', 'ei.id')
+                ->where('ei.tool_id', $toolId)
                 ->select([
                     'ei.id',
                     'ei.slug',
@@ -51,7 +69,6 @@ class ToolAnalysisController extends Controller
                 ->selectRaw('COUNT(sis.mentee_score) as times_scored')
                 ->selectRaw('ROUND(AVG(sis.mentee_score), 2) as avg_score')
                 ->selectRaw('SUM(CASE WHEN sis.mentee_score >= 4 THEN 1 ELSE 0 END) as count_competent')
-                ->selectRaw('COUNT(sis.id) - COUNT(sis.mentee_score) as count_na')
                 ->selectRaw('SUM(CASE WHEN sis.mentee_score = 1 THEN 1 ELSE 0 END) as count_1')
                 ->selectRaw('SUM(CASE WHEN sis.mentee_score = 2 THEN 1 ELSE 0 END) as count_2')
                 ->selectRaw('SUM(CASE WHEN sis.mentee_score = 3 THEN 1 ELSE 0 END) as count_3')
@@ -72,7 +89,8 @@ class ToolAnalysisController extends Controller
                 'timesScored' => (int) $row->times_scored,
                 'avgScore' => $row->avg_score !== null ? (float) $row->avg_score : null,
                 'countCompetent' => (int) $row->count_competent,
-                'countNa' => (int) $row->count_na,
+                'countNa' => (int) ($attempts[$row->id]->na ?? 0),
+                'attempts' => (int) ($attempts[$row->id]->attempts ?? 0),
                 'pctCompetent' => (int) $row->times_scored > 0
                     ? round(((int) $row->count_competent / (int) $row->times_scored) * 100, 1)
                     : null,
@@ -97,14 +115,16 @@ class ToolAnalysisController extends Controller
             $basicScored = $scored->filter(fn ($i) => ! $i['isAdvanced']);
             $advancedScored = $scored->filter(fn ($i) => $i['isAdvanced']);
 
+            // Share of journey × item latest scores at 4 or 5: how much of what
+            // has been evaluated is achieved right now.
+            $achievedPct = fn ($items) => $items->sum('timesScored') > 0
+                ? round($items->sum('countCompetent') / $items->sum('timesScored') * 100, 1)
+                : null;
+
             $summary = [
                 'avgScore' => $scored->isNotEmpty() ? round($scored->avg('avgScore'), 2) : null,
-                'pctAtCompetency' => $basicScored->isNotEmpty()
-                    ? round(($basicScored->filter(fn ($i) => $i['avgScore'] >= 4.0)->count() / $basicScored->count()) * 100, 1)
-                    : null,
-                'pctAdvancedAtCompetency' => $advancedScored->isNotEmpty()
-                    ? round(($advancedScored->filter(fn ($i) => $i['avgScore'] >= 4.0)->count() / $advancedScored->count()) * 100, 1)
-                    : null,
+                'pctAtCompetency' => $achievedPct($basicScored),
+                'pctAdvancedAtCompetency' => $achievedPct($advancedScored),
                 'advancedScoredCount' => $advancedScored->count(),
                 'itemsBelowThreshold' => $scored->filter(fn ($i) => $i['avgScore'] < 3.0)->count(),
                 'totalItems' => count($items),

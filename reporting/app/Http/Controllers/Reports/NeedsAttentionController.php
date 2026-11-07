@@ -21,7 +21,7 @@ class NeedsAttentionController extends Controller
         }
 
         return DB::table('districts')->orderBy('name')->get(['id', 'name'])
-            ->map(fn ($d) => ['id' => (int) $d->id, 'name' => $d->name])->all();
+            ->map(fn ($d) => ['id' => $d->id, 'name' => $d->name])->all(); // UUIDs, not integers
     }
 
     public function __invoke(Request $request): Response

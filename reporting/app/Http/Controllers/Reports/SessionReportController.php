@@ -83,7 +83,7 @@ class SessionReportController extends Controller
             ->where('sis.session_id', $session)
             ->where('ei.tool_id', $sessionRow->tool_id)
             ->orderBy('ei.sort_order')
-            ->get(['ei.id as item_id', 'ei.number', 'ei.title', 'ei.is_advanced', 'ei.is_critical', 'sis.mentee_score', 'sis.notes']);
+            ->get(['ei.id as item_id', 'ei.number', 'ei.title', 'ei.is_advanced', 'ei.is_critical', 'sis.mentee_score', 'sis.notes', 'sis.not_assessable_reason', 'sis.not_assessable_note']);
 
         $counsellingScores = DB::table('v_session_item_scores as sis')
             ->join('evaluation_items as ei', 'ei.id', '=', 'sis.item_id')
@@ -135,6 +135,9 @@ class SessionReportController extends Controller
             'isCritical' => (bool) $r->is_critical,
             'score' => $r->mentee_score !== null ? (int) $r->mentee_score : null,
             'notes' => $r->notes,
+            // A not-assessable mark has no score, but it is not N/A: it carries forward until scored.
+            'notAssessable' => $r->not_assessable_reason,
+            'notAssessableNote' => $r->not_assessable_note,
             'prevScore' => isset($prevToolScores[$r->item_id]) ? (int) $prevToolScores[$r->item_id] : null,
             'delta' => ($r->mentee_score !== null && isset($prevToolScores[$r->item_id]))
                 ? (int) $r->mentee_score - (int) $prevToolScores[$r->item_id]
@@ -159,7 +162,8 @@ class SessionReportController extends Controller
         $scored = $itemsCollection->whereNotNull('score')->pluck('score')->sort()->values();
 
         $distribution = [
-            'na' => $itemsCollection->whereNull('score')->count(),
+            'na' => $itemsCollection->whereNull('score')->whereNull('notAssessable')->count(),
+            'notAssessable' => $itemsCollection->whereNotNull('notAssessable')->count(),
             1 => $itemsCollection->where('score', 1)->count(),
             2 => $itemsCollection->where('score', 2)->count(),
             3 => $itemsCollection->where('score', 3)->count(),

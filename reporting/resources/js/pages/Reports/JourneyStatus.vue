@@ -25,6 +25,7 @@ const statusOptions = [
     { value: 'in_progress', label: 'In Progress' },
     { value: 'basic_competent', label: 'Basic Competent' },
     { value: 'fully_competent', label: 'Fully Competent' },
+    { value: 'competent', label: 'Basic or Fully Competent' },
 ];
 
 const statusVariant = (status) => ({

@@ -10,25 +10,26 @@
 // Each run resets the demo data before and after (seed-showcase-couchdb.ts, SHOWCASE_RESET=1).
 import { execSync, spawn, type ChildProcess } from 'node:child_process'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
 import { addDays, format } from 'date-fns'
 import { chromium, type Locator, type Page } from 'playwright'
 import ffmpegPath from 'ffmpeg-static'
 
-const APP_URL = process.env.APP_URL ?? 'http://localhost:3000'
+const APP_URL = process.env.APP_URL ?? 'http://localhost:3005' // devServer.port in nuxt.config.ts
 const OUT_DIR = 'recordings'
 const VIEWPORT = { width: 1280, height: 800 }
 const SCALE = 1.5
 const FPS = 25
 
-const CHECK = process.argv.includes('--check')
+export const CHECK = process.argv.includes('--check')
 const ONLY = process.argv.find(arg => arg.startsWith('--part='))?.split('=')[1]
 
-const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+export const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
 // ── Visible cursor ──────────────────────────────────────────────────────────
 // Automated browsers draw no pointer, so the page gets one, with a ripple on tap.
 // The Nuxt devtools badge is hidden too, as it only exists in development.
-const CURSOR_SCRIPT = `
+export const CURSOR_SCRIPT = `
 window.addEventListener('DOMContentLoaded', () => {
   const style = document.createElement('style')
   style.textContent = \`
@@ -59,10 +60,10 @@ window.addEventListener('DOMContentLoaded', () => {
 // ── Screen recorder ─────────────────────────────────────────────────────────
 // Chrome's screencast only sends a frame when the screen changes. The latest
 // frame is written at a steady rate, by the clock, so video time is real time.
-async function startRecorder(page: Page, file: string): Promise<() => Promise<void>> {
+export async function startRecorder(page: Page, file: string, viewport = VIEWPORT, scale = SCALE): Promise<() => Promise<void>> {
   const ffmpeg: ChildProcess = spawn(ffmpegPath as unknown as string, [
     '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-',
-    '-vf', `scale=${VIEWPORT.width * SCALE}:${VIEWPORT.height * SCALE}:flags=lanczos`,
+    '-vf', `scale=${viewport.width * scale}:${viewport.height * scale}:flags=lanczos`,
     '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
     file,
   ], { stdio: ['pipe', 'ignore', 'ignore'] })
@@ -76,8 +77,8 @@ async function startRecorder(page: Page, file: string): Promise<() => Promise<vo
   await cdp.send('Page.startScreencast', {
     format: 'jpeg',
     quality: 92,
-    maxWidth: VIEWPORT.width * SCALE,
-    maxHeight: VIEWPORT.height * SCALE,
+    maxWidth: viewport.width * scale,
+    maxHeight: viewport.height * scale,
   })
   while (!latest) await sleep(20)
 
@@ -106,7 +107,7 @@ async function startRecorder(page: Page, file: string): Promise<() => Promise<vo
 // ── Director ────────────────────────────────────────────────────────────────
 // Scene times are the script's, in seconds from the start of the video. Within
 // a scene, at(n) waits until n seconds into it, to keep actions with the narration.
-class Director {
+export class Director {
   private partStart = 0
   private base = 0
   private sceneStart = 0
@@ -115,7 +116,7 @@ class Director {
   cues: string[] = []
   shot = 0
 
-  constructor(private page: Page) {}
+  constructor(private page: Page, private outDir = OUT_DIR) {}
 
   /** `base` is where this part starts in the script, in seconds. */
   begin(recording: boolean, base: number) {
@@ -134,7 +135,7 @@ class Director {
     const overrun = (Date.now() - this.partStart) / 1000 + this.base - to
     if (this.pausing && overrun > 0) console.warn(`  "${name}" ran ${overrun.toFixed(1)}s over`)
     if (this.pausing) await sleep(Math.max(0, this.partStart + (to - this.base) * 1000 - Date.now()))
-    if (CHECK && this.recording) await this.page.screenshot({ path: `${OUT_DIR}/check-${String(++this.shot).padStart(2, '0')}.png` })
+    if (CHECK && this.recording) await this.page.screenshot({ path: `${this.outDir}/check-${String(++this.shot).padStart(2, '0')}.png` })
     if (this.recording) console.log(`  ${clock(from)} ${name}`)
   }
 
@@ -203,7 +204,7 @@ class Director {
   }
 }
 
-function clock(seconds: number): string {
+export function clock(seconds: number): string {
   const whole = Math.round(seconds)
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
 }
@@ -218,18 +219,18 @@ const planCheck = (page: Page, number: string) =>
   planItem(page, number).locator('[role="checkbox"], input[type="checkbox"]')
 const gridRow = (page: Page, number: string) =>
   page.locator('tr').filter({ has: page.getByText(number, { exact: true }) })
-const gapCard = (page: Page, text: string) =>
+export const gapCard = (page: Page, text: string) =>
   page.locator('div.space-y-3.rounded-xl').filter({ hasText: text })
 const syncLine = (page: Page) => page.locator('a[href="/sync"]').last()
 const backButton = (page: Page) => page.getByRole('button', { name: 'Back', exact: true })
 
-async function goHome(page: Page, d: Director) {
+export async function goHome(page: Page, d: Director) {
   if (new URL(page.url()).pathname !== '/') await d.tap(page.getByRole('link', { name: /PenPlus NCD/ }))
   await page.getByRole('link', { name: /My Mentees/ }).waitFor()
 }
 
 // Goes straight to a mentee with the search box.
-async function openMentee(page: Page, d: Director, firstName: string) {
+export async function openMentee(page: Page, d: Director, firstName: string) {
   await goHome(page, d)
   await d.tap(page.getByRole('link', { name: /My Mentees/ }))
   await d.type(page.getByPlaceholder('Search by name or facility'), firstName)
@@ -237,7 +238,7 @@ async function openMentee(page: Page, d: Director, firstName: string) {
   await page.getByRole('button', { name: 'Start New Session' }).waitFor()
 }
 
-async function openJourney(page: Page, d: Director, firstName: string, tool: RegExp) {
+export async function openJourney(page: Page, d: Director, firstName: string, tool: RegExp) {
   await openMentee(page, d, firstName)
   await d.tap(page.getByRole('link', { name: tool }))
   await page.getByRole('button', { name: 'Competency grid' }).waitFor()
@@ -385,7 +386,7 @@ async function part3(page: Page, d: Director) {
 }
 
 // A full visit with Tendai. The session is saved in part 5.
-async function part4(page: Page, d: Director) {
+export async function part4(page: Page, d: Director) {
   await d.scene('Starting the session', 600, 660, async () => {
     await openMentee(page, d, 'Tendai')
     await d.at(14)
@@ -780,7 +781,10 @@ async function main() {
   console.log(CHECK ? `Screenshots in ${OUT_DIR}/` : `Saved in ${OUT_DIR}/`)
 }
 
-main().catch((error) => {
-  console.error(error)
-  process.exit(1)
-})
+// Run only when called directly, so record-reporting.ts can reuse the pieces above.
+if (import.meta.url === pathToFileURL(process.argv[1]!).href) {
+  main().catch((error) => {
+    console.error(error)
+    process.exit(1)
+  })
+}
