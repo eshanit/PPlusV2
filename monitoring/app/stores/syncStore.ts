@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import PouchDB from 'pouchdb'
-import { useDb } from '~/composables/useDb'
+import { dbName, useDb } from '~/composables/useDb'
 import { getCompetencyStatus, getLatestItemScores } from '~/composables/useCompetency'
 import { getToolBySlug } from '~/data/evaluationItemData'
 import type { ISession } from '~/interfaces/ISession'
@@ -29,9 +29,9 @@ export const useSyncStore = defineStore('sync', () => {
   let usersSync: PouchDB.Replication.Sync<object> | null = null
   let districtsSync: PouchDB.Replication.Sync<object> | null = null
 
-  function remoteUrl(dbName: string): string {
+  function remoteUrl(name: string): string {
     const config = useRuntimeConfig()
-    return `${(config.public.couchdbUrl as string).replace(/\/$/, '')}/${dbName}`
+    return `${(config.public.couchdbUrl as string).replace(/\/$/, '')}/${name}`
   }
 
   // Docs are created with syncStatus: 'pending' and nothing ever flips it — once a
@@ -58,8 +58,8 @@ export const useSyncStore = defineStore('sync', () => {
     const districtStore = useDistrictStore()
 
     try {
-      console.log('Pulling users from:', remoteUrl('penplus_users'))
-      await usersDb.replicate.from(remoteUrl('penplus_users'), { batch_size: 200 })
+      console.log('Pulling users from:', remoteUrl(dbName('users')))
+      await usersDb.replicate.from(remoteUrl(dbName('users')), { batch_size: 200 })
       await userStore.loadUsers()
       console.log('Users loaded:', userStore.allUsers.length)
     } catch (err) {
@@ -68,13 +68,13 @@ export const useSyncStore = defineStore('sync', () => {
     }
 
     try {
-      console.log('Pulling districts from:', remoteUrl('penplus_districts'))
-      await districtsDb.replicate.from(remoteUrl('penplus_districts'), { batch_size: 200 })
+      console.log('Pulling districts from:', remoteUrl(dbName('districts')))
+      await districtsDb.replicate.from(remoteUrl(dbName('districts')), { batch_size: 200 })
       await districtStore.loadAll()
       console.log('Districts loaded:', districtStore.districts.length)
       
       if (districtStore.districts.length === 0) {
-        console.warn('No districts found. Check if penplus_districts database exists on CouchDB and contains documents.')
+        console.warn(`No districts found. Check if ${dbName('districts')} database exists on CouchDB and contains documents.`)
       }
     } catch (err) {
       console.error('Failed to pull districts:', err)
@@ -84,7 +84,7 @@ export const useSyncStore = defineStore('sync', () => {
 
   function pullUsers() {
     const userStore = useUserStore()
-    userStore.pullFromCouchDb(remoteUrl('penplus_users'))
+    userStore.pullFromCouchDb(remoteUrl(dbName('users')))
   }
 
   function startSync() {
@@ -94,7 +94,7 @@ export const useSyncStore = defineStore('sync', () => {
     const districtStore = useDistrictStore()
 
     sessionsSync = sessionsDb
-      .sync(remoteUrl('penplus_sessions'), {
+      .sync(remoteUrl(dbName('sessions')), {
         live: true,
         retry: true,
         // Storage Cleanup frees space on this device only. Its deletions are
@@ -111,7 +111,7 @@ export const useSyncStore = defineStore('sync', () => {
       })
 
     gapsSync = gapsDb
-      .sync(remoteUrl('penplus_gaps'), { live: true, retry: true })
+      .sync(remoteUrl(dbName('gaps')), { live: true, retry: true })
       .on('active', () => { gapsState.value = 'active'; gapsError.value = null })
       .on('paused', () => { gapsState.value = 'paused'; lastSyncedAt.value = Date.now() })
       .on('error', (err: unknown) => { gapsState.value = 'error'; gapsError.value = err instanceof Error ? err.message : String(err) })
@@ -121,7 +121,7 @@ export const useSyncStore = defineStore('sync', () => {
       })
 
     usersSync = usersDb
-      .sync(remoteUrl('penplus_users'), { live: true, retry: true })
+      .sync(remoteUrl(dbName('users')), { live: true, retry: true })
       .on('active', () => { usersState.value = 'active'; usersError.value = null })
       .on('paused', () => { usersState.value = 'paused'; lastSyncedAt.value = Date.now() })
       .on('error', (err: unknown) => { usersState.value = 'error'; usersError.value = err instanceof Error ? err.message : String(err) })
@@ -131,7 +131,7 @@ export const useSyncStore = defineStore('sync', () => {
       })
 
     districtsSync = districtsDb
-      .sync(remoteUrl('penplus_districts'), { live: true, retry: true })
+      .sync(remoteUrl(dbName('districts')), { live: true, retry: true })
       .on('active', () => { districtsState.value = 'active'; districtsError.value = null })
       .on('paused', () => { districtsState.value = 'paused'; lastSyncedAt.value = Date.now() })
       .on('error', (err: unknown) => { districtsState.value = 'error'; districtsError.value = err instanceof Error ? err.message : String(err) })

@@ -14,12 +14,18 @@ class RoleUsersSeeder extends Seeder
     /**
      * One demo login per role, all with password "password".
      *
-     * @var list<array{role: string, firstname: string, lastname: string, email: string}>
+     * The evaluator's id is fixed because it is the presenter identity used by
+     * monitoring/scripts/seed-showcase-couchdb.ts (PRESENTER_ID). That script
+     * reads the user doc straight out of CouchDB by id and fails if it is
+     * absent, so a random uuid here would break the showcase seed after every
+     * `migrate:fresh`. Keep the two values in step.
+     *
+     * @var list<array{role: string, firstname: string, lastname: string, email: string, id?: string}>
      */
     private const USERS = [
         ['role' => 'admin', 'firstname' => 'Admin', 'lastname' => 'User', 'email' => 'admin@penplus.local'],
         ['role' => 'district_admin', 'firstname' => 'District', 'lastname' => 'Admin', 'email' => 'district-admin@penplus.local'],
-        ['role' => 'evaluator', 'firstname' => 'Evaluator', 'lastname' => 'User', 'email' => 'evaluator@penplus.local'],
+        ['role' => 'evaluator', 'firstname' => 'Evaluator', 'lastname' => 'User', 'email' => 'evaluator@penplus.local', 'id' => 'a0476c4f-f589-4407-abe3-457cf2a56a18'],
     ];
 
     public function run(): void
@@ -34,7 +40,7 @@ class RoleUsersSeeder extends Seeder
             $user = User::firstOrNew(['email' => $data['email']]);
 
             if (! $user->exists) {
-                $user->id = (string) Str::uuid();
+                $user->id = $data['id'] ?? (string) Str::uuid();
             }
 
             $user->fill([

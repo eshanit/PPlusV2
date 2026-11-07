@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { formatDistanceToNow } from 'date-fns'
 import { useIntervalFn } from '@vueuse/core'
-import { useDb } from '~/composables/useDb'
+import { dbName, useDb } from '~/composables/useDb'
 import { useUserStore } from '~/stores/userStore'
 import { useSessionStore } from '~/stores/sessionStore'
 import { useDistrictStore } from '~/stores/districtStore'
@@ -46,7 +46,7 @@ async function syncUsers() {
   
   try {
     const config = useRuntimeConfig()
-    const remoteUrl = `${(config.public.couchdbUrl as string).replace(/\/$/, '')}/penplus_users`
+    const remoteUrl = `${(config.public.couchdbUrl as string).replace(/\/$/, '')}/${dbName('users')}`
     await usersDb.replicate.from(remoteUrl)
     await userStore.loadUsers()
     lastSynced.value.users = Date.now()
@@ -68,7 +68,7 @@ async function syncSessions() {
   
   try {
     const config = useRuntimeConfig()
-    const remoteUrl = `${(config.public.couchdbUrl as string).replace(/\/$/, '')}/penplus_sessions`
+    const remoteUrl = `${(config.public.couchdbUrl as string).replace(/\/$/, '')}/${dbName('sessions')}`
     await sessionsDb.replicate.from(remoteUrl)
     await sessionStore.loadAll()
     lastSynced.value.sessions = Date.now()
@@ -90,7 +90,7 @@ async function syncDistricts() {
   
   try {
     const config = useRuntimeConfig()
-    const remoteUrl = `${(config.public.couchdbUrl as string).replace(/\/$/, '')}/penplus_districts`
+    const remoteUrl = `${(config.public.couchdbUrl as string).replace(/\/$/, '')}/${dbName('districts')}`
     await districtsDb.replicate.from(remoteUrl)
     await districtStore.loadAll()
     lastSynced.value.districts = Date.now()

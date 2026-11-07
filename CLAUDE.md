@@ -716,3 +716,18 @@ Exposed state: `cleanupRunning`, `lastCleanupAt`, `lastCleanupPurged`. Triggered
   are resolved on `sessions/journey.vue`. `sessionId` only records where a gap
   was found, so `session.vue`, the review page and the form show it read-only
   (`GapCard readonly`). Gaps logged from the journey page have no `sessionId`.
+- **The live CouchDB endpoint serves two inconsistent datasets** (found
+  2026-11-04; see `DEMO_ENVIRONMENT.md` §2): reads of
+  `penplus-monitoring.solidarmed.net:5984` land on one of two backends with
+  different doc counts and `update_seq` values, same server UUID. Do not trust
+  a single read, and do not run `sync:couchdb` against it as authoritative
+  until this is fixed at the infrastructure level.
+- **Demo environment** (`DEMO_ENVIRONMENT.md`): `penplus_demo_*` CouchDB
+  databases + `ncdpplus_demo` MySQL database, isolated from real data, driven
+  by `NUXT_PUBLIC_COUCHDB_PREFIX` (monitoring) and `reporting/.env.demo` +
+  `--env=demo` (reporting). `dbPrefix()`/`dbName()` in
+  `monitoring/app/composables/useDb.ts` cover local PouchDB names too, so demo
+  and real data can't mix on one device. The live monitoring URL
+  (`node .output/server/index.mjs`, port 3005) is currently pointed at the
+  demo data for client exploration — see that doc before rebuilding/restarting
+  it or assuming the live URL shows real data.
