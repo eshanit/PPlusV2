@@ -86,6 +86,37 @@ live CouchDB endpoint can be trusted for anything, demo or real. Saved to
 agent memory as `couchdb-endpoint-serves-two-datasets` so it isn't
 rediscovered from scratch next session.
 
+### 2.1 2026-11-09 update: confirmed with proof, not just inference
+
+When this was first found (above), the strongest evidence was `update_seq`
+moving backwards — strong, but still indirect. On 2026-11-09, while
+re-verifying before pointing the reporting app at the demo data, direct
+comparison removed any doubt:
+
+| Where | CouchDB version | Server UUID |
+|---|---|---|
+| `http://admin:...@localhost:5984` / `127.0.0.1:5984` (this VM, confirmed via `ps aux` to be the only CouchDB process running on it — systemd unit `couchdb.service`, PID bound to `0.0.0.0:5984`) | **3.5.2** | `757aaca80ed12dcc5e3489536c95fbe0` |
+| `http://admin:...@penplus-monitoring.solidarmed.net:5984`, one burst of reads | **3.3.3** | `7b5b66c25333f9262ff0f74636c9f45f` |
+| Same public hostname, a second burst of reads **seconds later** | **3.5.1** | `64089875a0b66d2a7e6f41b52db7ebfa` |
+
+Two different **CouchDB software versions** (3.3.3 and 3.5.1) answered for the
+exact same URL within the same minute. A single CouchDB process cannot report
+two version strings — this is conclusive, not inferred. It also settles a
+question the first write-up left open: the public hostname does **not**
+resolve back to this VM's own CouchDB at all. DNS was checked too (`getent
+ahostsv4`, `dig @8.8.8.8`, `dig @1.1.1.1`, `/etc/hosts`) — every lookup
+returns the single IP `196.27.126.103` consistently, so this isn't a DNS
+round-robin problem either. Something between the public internet and the
+backend CouchDB servers — a load balancer, reverse proxy, or NAT rule, almost
+certainly managed outside this VM — is routing to at least two separate
+CouchDB installations, one of which (3.3.3) looks like an old installation
+that was probably meant to be retired when the other was upgraded to 3.5.1.
+
+This cannot be fixed from inside this VM. It needs whoever manages the
+network/load-balancer layer in front of `penplus-monitoring.solidarmed.net`.
+See the standalone write-up prepared for that purpose (shared separately —
+ask the project owner for it if you need to hand this to hosting/ops).
+
 ---
 
 ## 3. Backups taken (before any deletion)
@@ -456,3 +487,172 @@ a commit by an unqualified `git add -A`. None of the untracked/ignored files
 are committed as of writing. The six source files under `monitoring/` and
 `reporting/database/seeders/` are modified but **not committed**; commit them
 explicitly when ready.
+
+---
+
+## 10. 2026-11-09: reporting (8002) switched to demo, scheduler back on
+
+Follow-up session, run from `SERVER_PREP.md` (written by the developer from
+their laptop on 2026-11-09, handed to the server-side agent). Starting state:
+code at commit `1aa7607` (contains `194cd0f`/`c8a8b7a`), monitoring (3005)
+unchanged since §7 above, reporting (8002) still on the real `ncdpplus`/
+`penplus_*` config from 2026-11-04. Client had been sent
+`http://penplus-monitoring.solidarmed.net:3005` and `:8002` plus a new
+YouTube video covering both apps.
+
+### 10.1 Survey (read-only, before any change)
+
+Ran all seven checks from `SERVER_PREP.md` §3. Findings worth recording:
+
+- **Monitoring (3005) needed no rebuild.** `monitoring/app`/`nuxt.config.ts`
+  last changed at commit `1c073d3` — the exact commit the running `.output`
+  build (dated 2026-11-04 13:47, PID `853170`, unchanged since §7) was built
+  from. Demo prefix still confirmed baked in.
+- **Reporting (8002)** was still PID `364387`, running since Oct 19, reading
+  real `ncdpplus` / real `penplus_*` — exactly the state §7.2 left it in.
+- **Scheduler was genuinely off**: no crontab for the `penplus` user at all
+  (not commented out — absent), no systemd timer, `/etc/cron.d/php` is
+  unrelated (stock session cleaner).
+- **The dual-backend problem (§2) recurred, now on the demo databases too.**
+  A 20-read burst on `penplus_demo_sessions` landed 20/20 on a backend with
+  `instance_start_time 1793793941` and **`doc_count: 0`** across all five
+  `penplus_demo_*` databases (`penplus_demo_facilities` even 404'd as
+  "Database does not exist" there). The demo data was not actually lost —
+  `ncdpplus_demo` MySQL still had the full 47 sessions / 1,284 scores / 14
+  gaps / 17 users / 15 journeys from 2026-11-04, confirmed by direct query.
+  A recheck ~20s later, 15/15 fresh reads, landed back on
+  `instance_start_time 1793790747` (the correct backend) with the correct 47
+  docs. Per `SERVER_PREP.md`'s explicit stop condition ("if they ever differ,
+  stop and tell the user"), this was reported to the user before proceeding
+  — see §10.2.
+- In the same pass, the **real** `penplus_sessions` read `0 docs` consistently
+  (30/30 over 5 minutes, `instance_start_time 1793789570`) — a third state,
+  different from any previously recorded in §2's table. The dual-backend
+  problem is confirmed still live for the real databases; this was noted for
+  the record but is out of scope for the demo work (real data wasn't touched).
+- Confirmed (again) that `reporting/.env copy` and `monitoring/.env.example`
+  are tracked in git with the real CouchDB password in plain text
+  (`COUCHDB_PASSWORD=1234` / `admin:1234@...`) — unchanged since this was
+  first flagged in `SERVER_PREP.md` §7. Not rotated or scrubbed — that's the
+  user's call, flagged again below.
+
+### 10.2 User decision
+
+Told the user plainly that pointing reporting at the demo risked syncing from
+the empty backend. Asked how to proceed. **User's answer: they believed the
+backend issue was already addressed since 2026-11-04 — asked for a longer
+recheck rather than stopping or proceeding blind.**
+
+Ran a 30-sample check, one fresh connection every ~9s over 5 minutes, reading
+both `penplus_demo_sessions` and `penplus_sessions` each time:
+
+- `penplus_demo_sessions`: **30/30** consistent at `instance_start_time
+  1793790747`, `doc_count 47` — the correct state, stable for the full
+  window.
+- `penplus_sessions` (real): 30/30 consistent, but at `0 docs` the whole
+  time (see above) — a reminder the issue is not fixed for real data, just
+  not currently hitting the demo databases.
+
+Treated the demo side as stable enough to proceed, since MySQL `ncdpplus_demo`
+already held the correct data independently of whichever CouchDB backend
+answers on a given request.
+
+### 10.3 Changes made
+
+1. **`reporting/.env` is now the demo config.** Backed up the real one to
+   `reporting/.env.real` (new, added to `.gitignore` alongside `.env.demo`,
+   which also wasn't actually ignored before — only untracked. Both now
+   listed in `reporting/.gitignore`). Copied `reporting/.env.demo` over
+   `reporting/.env`, ran `config:clear`, verified with `db:show` (→
+   `ncdpplus_demo`) and a `couchdb.databases` dump (→ all five `penplus_demo_*`
+   names). `php artisan serve`'s built-in PHP server reloads config fresh per
+   request with no persistent cache, so this took effect immediately —
+   **no restart of PID `364387` was needed or done.**
+2. **Migrated.** One pending migration,
+   `2026_11_07_000001_day_progress_against_latest_earlier_scores`, applied to
+   `ncdpplus_demo` with `migrate --force`. Confirmed via `migrate:status`
+   before and after.
+3. **Dependencies and frontend rebuilt.** `vendor/autoload.php` was stale
+   relative to `composer.lock` (Jul 28 vs Oct 19) — ran
+   `composer install --no-dev --optimize-autoloader`, which also republished
+   Filament's assets and cleared the config/route/view caches as part of its
+   normal post-install hooks. Then `npm ci` and `npm run build` for the Vue
+   frontend (Echo Activity report, Mentor wording, Not assessable card, etc.
+   — see `SERVER_PREP.md` §2). No errors in either.
+4. **Report caches cleared** (`cache:clear-reports --all`, 12 entries) and
+   **`sync:couchdb` run once manually** — 0 docs processed across every
+   database, confirming the demo CouchDB and `ncdpplus_demo` MySQL already
+   agreed exactly (nothing added by anyone since the 2026-11-04 seed).
+5. **Scheduler turned back on.** No existing crontab to uncomment (per
+   §10.1), so added one for the `penplus` user:
+   ```
+   * * * * * cd /var/www/html/PPlusV2/reporting && php artisan schedule:run >> /dev/null 2>&1
+   ```
+   Verified registration with `schedule:list` (`sync:couchdb` due every 5
+   minutes). Confirmed it actually fired: `sync_checkpoints.last_synced_at`
+   advanced from `06:50:xx` to `06:55:xx` — exactly the 5-minute mark —
+   without any manual `sync:couchdb` call in between.
+
+### 10.4 Verification
+
+Checked what's verifiable without a browser (direct DB queries, routes, logs)
+from `SERVER_PREP.md` §6:
+
+- Tendai Moyo's diabetes journey: `v_journey_summary` reports
+  `required_achieved=35, required_items=37` — matches "35 of 37 required"
+  exactly.
+- Simbarashe Gumbo: one gap `in_progress` with `target_date = 2026-10-22`,
+  which is in the past relative to today (2026-11-09) — correctly overdue.
+- Kudzai Banda: 4 echo sessions with increasing
+  `echocardiograms_performed`/`_correct_diagnosis` (3/1 → 5/3 → 6/5 → 8/7).
+- Routes registered: `/echo-activity`, `/journey-status`, `/not-assessable`,
+  `/dashboard`.
+- District/facility counts present for all four districts (Masvingo has 4
+  facilities), so the district filter has something to filter by.
+- `storage/logs/laravel.log`: no new errors from this session's actions. The
+  only fresh-looking entry (`penplus_demo_facilities ... 404` at `06:46:26`,
+  before this session started) matches the dual-backend flip in §10.1 — that
+  database does consistently exist with `doc_count: 0` on the correct
+  backend (confirmed with 10 fresh reads), so it's a harmless side effect of
+  the backend issue, not a real missing-database problem.
+
+**Not verified — needs a human in a browser, private window, per
+`SERVER_PREP.md` §6:** the monitoring setup page's evaluator list and "Up to
+date" sync status, the dashboard's Not assessable card and competent-link
+behaviour, the heatmap's Latest column and score key rendering, Needs
+Attention/Evaluator Activity's district filter actually changing results in
+the UI, and a genuine end-to-end test (save a session on 3005, confirm it
+appears on 8002 after the scheduler runs). None of this was skipped out of
+neglect — these specifically require rendering JS and an authenticated
+session, which isn't available to this tool set.
+
+### 10.5 State as of end of this session
+
+| | Before | After |
+|---|---|---|
+| Monitoring (3005) | demo (`penplus_demo_*`), PID `853170` | unchanged |
+| Reporting (8002) | real (`ncdpplus`, `penplus_*`), PID `364387`, no rebuild since Oct 19 | **demo** (`ncdpplus_demo`, `penplus_demo_*`), migrated, dependencies + frontend rebuilt, same PID (no restart needed) |
+| Scheduler | off (no crontab) | on (`penplus` user crontab, `sync:couchdb` confirmed firing every 5 min) |
+| Demo data | 47 sessions / 14 gaps / 15 journeys (CouchDB intermittently 0 due to §10.1) | unchanged in content; confirmed MySQL-side authoritative copy matches exactly |
+
+### 10.6 Still open (unchanged from §8, plus one)
+
+Everything in §8 still applies. In addition:
+
+- **The dual-backend problem is confirmed still live** (§10.1) — it recurred
+  on the demo databases mid-session and is still affecting the real ones.
+  Nothing about today's work fixes it; the demo environment is just currently
+  landing on the correct backend. If the client reports the app "losing"
+  data they just entered, this is the first thing to check.
+- **`reporting/.env copy` and `monitoring/.env.example` still carry the real
+  CouchDB password in git**, unrotated. Flagged again in `SERVER_PREP.md` §7
+  and here — rotating it and/or scrubbing git history is a decision for the
+  user, not done unilaterally.
+- **Login password**: per `SERVER_PREP.md` §5 point 6, whoever sends the
+  reporting login to the client should set its password themselves (not have
+  an agent do it, so it never appears in chat/tool output) and decide which
+  of `admin@penplus.local` / `district-admin@penplus.local` /
+  `evaluator@penplus.local` the client should use.
+- Neither port 3005 nor 8002 restarts after a reboot (plain `nohup`/
+  `php artisan serve`) — still true, still unaddressed.
+
