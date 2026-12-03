@@ -2,6 +2,7 @@
 import { format } from 'date-fns'
 import { useSessionStore } from '~/stores/sessionStore'
 import { useUserStore } from '~/stores/userStore'
+import { createUuid } from '~/utils/uuid'
 import { useGapStore } from '~/stores/gapStore'
 import type { IGapEntry } from '~/interfaces/IGapEntry'
 import GapCard from '~/components/gap/GapCard.vue'
@@ -231,7 +232,7 @@ async function saveSession() {
       const gapNow = Date.now()
       await gapStore.save({
         ...gap,
-        _id: `gap::${evaluationGroupId}::${crypto.randomUUID()}`,
+        _id: `gap::${evaluationGroupId}::${createUuid()}`,
         evaluationGroupId,
         sessionId: savedSession._id,
         identifiedAt: evalDate,

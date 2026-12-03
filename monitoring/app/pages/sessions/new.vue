@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { format } from 'date-fns'
 import { useUserStore } from '~/stores/userStore'
+import { createUuid } from '~/utils/uuid'
 import { useSessionStore } from '~/stores/sessionStore'
 import { useGapStore } from '~/stores/gapStore'
 import { counsellingTool, getToolBySlug, notAssessableLabel, toolIncludesCounselling } from '~/data/evaluationItemData'
@@ -403,7 +404,7 @@ function createDraftRound(
   }
 
   return {
-    roundId: round?.roundId ?? `round-${crypto.randomUUID()}`,
+    roundId: round?.roundId ?? `round-${createUuid()}`,
     label: round?.label ?? `Round ${index}`,
     itemSlugs: [...(selection?.items ?? round?.selectedItemSlugs ?? [])],
     counsellingSlugs: [...(selection?.counselling ?? round?.selectedCounsellingSlugs

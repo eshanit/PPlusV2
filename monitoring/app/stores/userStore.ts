@@ -4,9 +4,6 @@ import type { IUserRef } from '~/interfaces/IUserRef'
 
 const STORAGE_KEY = 'penplus_current_user'
 const NOT_FOUND_STATUS = 404
-const FALLBACK_ID_RADIX = 16
-const FALLBACK_ID_SUFFIX_LENGTH = 12
-const FALLBACK_RANDOM_MAX = 0xffffffffffff
 
 /**
  * Roles that may record sessions on a device. Roles are assigned in the
@@ -56,20 +53,6 @@ function toUserRef(doc: IStoredUser): IUserRef {
 
 function cleanText(value?: string): string {
   return value?.trim() ?? ''
-}
-
-function createUserId(): string {
-  if (globalThis.crypto?.randomUUID) {
-    return globalThis.crypto.randomUUID()
-  }
-
-  const suffix = Math
-    .floor(Math.random() * FALLBACK_RANDOM_MAX)
-    .toString(FALLBACK_ID_RADIX)
-    .padStart(FALLBACK_ID_SUFFIX_LENGTH, '0')
-    .slice(-FALLBACK_ID_SUFFIX_LENGTH)
-
-  return `00000000-0000-4000-8000-${suffix}`
 }
 
 function isPouchStatus(error: unknown, status: number): boolean {
@@ -150,7 +133,7 @@ export const useUserStore = defineStore('user', () => {
     const now = Date.now()
     const existing = input.id ? await findStoredUser(input.id) : null
     const doc: IStoredUser = {
-      _id: existing?._id ?? input.id ?? createUserId(),
+      _id: existing?._id ?? input.id ?? createUuid(),
       _rev: existing?._rev,
       type: 'user',
       firstname,

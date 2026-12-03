@@ -627,6 +627,9 @@ Exposed state: `cleanupRunning`, `lastCleanupAt`, `lastCleanupPurged`. Triggered
   full literals (`'i-heroicons-calendar'`) so the build scanner finds them.
   Nuxt UI's internal Lucide icons are listed explicitly in `clientBundle.icons`.
   See `monitoring/TABLET_UI.md`.
+- **The live site is plain HTTP**, so browser APIs limited to HTTPS/localhost are
+  missing there (they still work in local dev). Use `createUuid()` from
+  `monitoring/app/utils/uuid.ts`, never `crypto.randomUUID()`.
 - **Tablet sizing**: the root font is 112.5% at 768px+. Use rem-based Tailwind
   utilities, never `px` text sizes such as `text-[10px]`. Put text on score
   colours with `scoreTextColor()` from `evaluationItemData.ts`.
